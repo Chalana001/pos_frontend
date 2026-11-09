@@ -17,8 +17,18 @@ export const itemsAPI = {
     }),
 
   searchForPurchase: (name, branchId) =>
-    api.get("/items/searchForPurchase", {
+    api.get("/items/purchase-search", {
       params: (branchId !== undefined && branchId !== null) ? { name, branchId } : { name },
+    }),
+
+  promotionSearch: (name, branchId, signal, extra) =>
+    api.get("/items/promotion-search", {
+      params: {
+        name,
+        ...(branchId !== undefined && branchId !== null ? { branchId } : {}),
+        ...(extra || {}),
+      },
+      signal,
     }),
 
   // BUG-11 FIX: accepts optional AbortSignal to cancel stale in-flight requests
@@ -31,6 +41,11 @@ export const itemsAPI = {
         ...(extra || {}),
       },
       signal,
+    }),
+
+  getPosCatalogue: (branchId) =>
+    api.get("/items/pos/catalogue", {
+      params: (branchId !== undefined && branchId !== null) ? { branchId } : {},
     }),
 
   searchForPrint: (query, branchId) =>

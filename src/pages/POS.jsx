@@ -1232,7 +1232,7 @@ const POS = () => {
       let items = [];
 
       if (canUseServer) {
-        const response = await itemsAPI.searchForPos("", branchId);
+        const response = await itemsAPI.getPosCatalogue(branchId);
         items = Array.isArray(response.data) ? response.data : [];
         // Not awaited. This is the offline copy, not the screen: writing 8,000 rows to
         // IndexedDB takes seconds, and awaiting it left the grid empty for all of them -

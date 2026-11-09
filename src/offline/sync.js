@@ -291,7 +291,7 @@ const simulateRowStockValidation = (queueRows, itemLookupByBranch) => {
 export const fetchLiveItemsForBranches = async (branchIds) => {
   const pairs = await Promise.all(
     (branchIds || []).map(async (branchId) => {
-      const response = await itemsAPI.searchForPos("", branchId);
+      const response = await itemsAPI.getPosCatalogue(branchId);
       const items = Array.isArray(response.data) ? response.data : [];
       await cacheItemsForBranch(branchId, items);
       return [branchId, items];

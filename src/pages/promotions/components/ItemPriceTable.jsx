@@ -21,15 +21,8 @@ import SearchSelect from "../../../components/common/SearchSelect";
  * makes "20% off these fifteen items, except these three at fixed prices" a single promotion
  * rather than two.
  */
-/**
- * How many items one bulk add will take.
- *
- * <p>Not a technical limit - the table would render them and the price check would post them,
- * slowly. It is a judgement: a promotion with more than a few hundred hand-priced items is a
- * category promotion wearing the wrong scope, and silently adding four thousand rows would
- * make that mistake expensive to undo.
- */
-const BULK_ADD_LIMIT = 500;
+/** One category request batch; imports continue until endpoint reports no more candidates. */
+const PAGE_SIZE = 500;
 
 /** The tab that shows everything, and the bucket for items whose category is unknown. */
 const ALL_GROUP = "__ALL__";
@@ -128,16 +121,34 @@ const ItemPriceTable = ({
     if (!bulkCategoryId || typeof onAddMany !== "function") return;
     try {
       setBulkLoading(true);
-      // The branch-scoped search, not the item master. The master lists every item the shop
-      // has ever defined; a two-branch shop would pour the other branch's catalogue into a
-      // promotion that cannot sell it. This endpoint already drops anything never stocked at
-      // the branch, which is the rule that matters.
-      const response = await itemsAPI.searchForPos("", branchId, undefined, {
+      const filter = {
         [singleCategoryMode ? "subCategoryId" : "categoryId"]: Number(bulkCategoryId),
-      });
-      const all = Array.isArray(response.data) ? response.data : [];
-      const found = all.slice(0, BULK_ADD_LIMIT);
-      const total = all.length;
+        pageSize: PAGE_SIZE,
+      };
+      const found = [];
+      const seen = new Set();
+      let cursor;
+      let hasMore = true;
+      while (hasMore) {
+        const response = await itemsAPI.promotionSearch("", branchId, undefined, {
+          ...filter,
+          ...(cursor != null ? { cursor } : {}),
+        });
+        const page = Array.isArray(response.data?.items) ? response.data.items : [];
+        page.forEach((item) => {
+          const itemId = Number(item?.id);
+          if (!Number.isFinite(itemId) || seen.has(itemId)) return;
+          seen.add(itemId);
+          found.push(item);
+        });
+        hasMore = response.data?.hasMore === true;
+        const nextCursor = response.data?.nextCursor;
+        if (hasMore && (nextCursor == null || nextCursor === cursor)) {
+          throw new Error("Promotion category search returned a non-advancing cursor");
+        }
+        cursor = nextCursor;
+      }
+
       if (found.length === 0) {
         toast.error("That category has no active items");
         return;
@@ -148,14 +159,12 @@ const ItemPriceTable = ({
       if (fresh.length === 0) {
         toast("Every item in that category was already on the list");
       } else {
-        toast.success(total > found.length
-          ? `Added ${fresh.length}. That category has ${total}, so add the rest by searching`
-          : `Added ${fresh.length} item${fresh.length === 1 ? "" : "s"}`);
+        toast.success(`Added ${fresh.length} item${fresh.length === 1 ? "" : "s"}`);
       }
       setBulkCategoryId("");
     } catch (error) {
       console.error("Bulk add by category failed", error);
-      toast.error("Could not load that category's items");
+      toast.error("Could not load that category's items. Please try again.");
     } finally {
       setBulkLoading(false);
     }

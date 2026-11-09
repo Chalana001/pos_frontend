@@ -39,8 +39,8 @@ const ItemSearchPicker = ({ branchId, excludedIds = [], onSelect, onSelectAll, p
       abortRef.current = controller;
       try {
         setLoading(true);
-        const response = await itemsAPI.searchForPos(term, branchId, controller.signal);
-        setResults(Array.isArray(response.data) ? response.data : []);
+        const response = await itemsAPI.promotionSearch(term, branchId, controller.signal);
+        setResults(Array.isArray(response.data?.items) ? response.data.items : []);
         setOpen(true);
       } catch (error) {
         if (error?.name !== "CanceledError" && error?.code !== "ERR_CANCELED") {

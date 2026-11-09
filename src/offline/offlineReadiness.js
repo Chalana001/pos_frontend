@@ -52,7 +52,7 @@ export const ensureBranchCatalogCached = async (branchId) => {
     const existing = await getCachedItemsForBranch(numericBranchId);
     if (existing.length > 0) return;
 
-    const response = await itemsAPI.searchForPos("", numericBranchId);
+    const response = await itemsAPI.getPosCatalogue(numericBranchId);
     await cacheItemsForBranch(numericBranchId, Array.isArray(response.data) ? response.data : []);
   } catch (error) {
     // Best effort: the POS screen still fills this cache the usual way.
