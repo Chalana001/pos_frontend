@@ -1,6 +1,28 @@
-export const APP_VERSION = "2.6.4";
+export const APP_VERSION = "2.6.5";
 
 export const VERSION_HISTORY = [
+  {
+    version: "2.6.5",
+    title: "Faster POS, Smarter Purchases & Better Receipts",
+    releaseDate: "2026-11-10",
+    summary:
+      "POS items load faster, duplicate purchase rows are easier to catch, and receipt layouts offer more control over secondary item text size.",
+    highlights: [
+      "POS items load faster, reducing wait time when opening the item list.",
+      "Duplicate purchase rows are identified before saving so they can be corrected.",
+      "Thermal and return receipt layouts let you set a separate size for secondary item details such as warranty and discount text.",
+    ],
+    sections: [
+      {
+        label: "Improved",
+        items: [
+          "POS item loading is faster, making item selection smoother.",
+          "Duplicate entries in a purchase are identified before saving, making them easier to correct.",
+          "Thermal and return receipt layouts now support a separate font size for secondary item details, including warranty and discount text.",
+        ],
+      },
+    ],
+  },
   {
     version: "2.6.4",
     title: "More Reliable Stock Balances",
