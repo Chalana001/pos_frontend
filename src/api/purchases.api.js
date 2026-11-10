@@ -1,7 +1,7 @@
 import api from "./axios";
 
 export const purchasesAPI = {
-  create: (data) => api.post("/purchases", data),
+  create: (data) => api.post("/purchases", data, { meta: { suppressErrorToast: true } }),
   list: (params) => api.get("/purchases", { params }),
   getById: (id) => api.get(`/purchases/${id}`),
 
@@ -16,6 +16,7 @@ export const purchasesAPI = {
   replace: (id, payload) =>
     api.post(`/purchases/${id}/replace`, payload, {
       headers: { "Idempotency-Key": window.crypto.randomUUID() },
+      meta: { suppressErrorToast: true },
     }),
 
   previewImport: (formData) =>

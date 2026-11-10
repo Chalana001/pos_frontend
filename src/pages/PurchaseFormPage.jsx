@@ -27,6 +27,7 @@ import {
   hasNegativeStockBalance,
   isMeasuredStockItem,
 } from "../utils/stockQuantity";
+import { findPurchaseDuplicates } from "../utils/purchaseDuplicates";
 
 // Bump when the draft payload below changes shape, so a draft written by an older build is
 // discarded instead of being loaded into a form that can no longer read it.
@@ -151,6 +152,20 @@ const PurchaseFormPage = () => {
   // --- CART STATE ---
   const [cartItems, setCartItems] = useState([]);
   const [editingRow, setEditingRow] = useState(null);
+  const [serverPurchaseErrors, setServerPurchaseErrors] = useState([]);
+  const purchaseDuplicates = useMemo(() => findPurchaseDuplicates(cartItems), [cartItems]);
+  const duplicateByRow = useMemo(() => {
+    const byRow = new Map();
+    purchaseDuplicates.forEach((duplicate) => {
+      const duplicateEntry = byRow.get(duplicate.rowIndex) || [];
+      duplicateEntry.push({ ...duplicate, isOriginal: false });
+      byRow.set(duplicate.rowIndex, duplicateEntry);
+      const originalEntry = byRow.get(duplicate.duplicateOfRowIndex) || [];
+      originalEntry.push({ ...duplicate, isOriginal: true });
+      byRow.set(duplicate.duplicateOfRowIndex, originalEntry);
+    });
+    return byRow;
+  }, [purchaseDuplicates]);
 
   // --- CANCEL & REBUILD ---
   //
@@ -703,6 +718,12 @@ const PurchaseFormPage = () => {
 
   // --- 4. SUBMIT ---
   const handleSubmit = async () => {
+    setServerPurchaseErrors([]);
+    if (purchaseDuplicates.length > 0) {
+      toast.error(`Duplicate purchase rows found: ${purchaseDuplicates.map((d) => `${d.duplicateOfRowIndex + 1} and ${d.rowIndex + 1}`).join(", ")}`);
+      document.getElementById(`purchase-row-${purchaseDuplicates[0].rowIndex}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     if (editingRow) return toast.error("Save or cancel the item you are editing first");
     if (!supplierId) return toast.error("Please select a Supplier");
     if (cartItems.length === 0) return toast.error("No items in the list");
@@ -722,8 +743,9 @@ const PurchaseFormPage = () => {
     if (needsDrawerBranch && !cashSourceBranchId) return toast.error("Please select the drawer branch");
 
     const branchesMap = {};
+    const branchCartIndices = {};
 
-    cartItems.forEach(item => {
+    cartItems.forEach((item, cartIndex) => {
       if (!branchesMap[item.branchId]) {
         branchesMap[item.branchId] = {
           branchId: item.branchId,
@@ -731,6 +753,8 @@ const PurchaseFormPage = () => {
         };
       }
 
+      if (!branchCartIndices[item.branchId]) branchCartIndices[item.branchId] = [];
+      branchCartIndices[item.branchId].push(cartIndex);
       branchesMap[item.branchId].items.push({
         itemId: item.itemId,
         qty: item.qty > 0 ? item.qty : null,
@@ -744,6 +768,7 @@ const PurchaseFormPage = () => {
     });
 
     const branchesPayload = Object.values(branchesMap);
+    const payloadRowToCartRow = branchesPayload.flatMap((branch) => branchCartIndices[branch.branchId]);
 
     const payload = {
       supplierId: Number(supplierId),
@@ -772,8 +797,39 @@ const PurchaseFormPage = () => {
       toast.success(replacesId ? "Purchase rebuilt. The old bill is canceled." : "Purchase saved successfully!");
       navigate(replacesId && saved?.data?.purchaseId ? `/purchases/${saved.data.purchaseId}` : "/purchases");
     } catch (error) {
-      console.error(error);
-      toast.error(error.response?.data?.message || "Failed to save purchase.");
+      const body = error.response?.data;
+      const duplicates = body?.duplicates || [];
+      const details = body?.details || body?.errors || [];
+      const mapped = [
+        ...duplicates.map((entry) => ({
+          ...entry,
+          rowIndex: payloadRowToCartRow[entry.rowIndex] ?? entry.rowIndex,
+          duplicateOfRowIndex: payloadRowToCartRow[entry.duplicateOfRowIndex] ?? entry.duplicateOfRowIndex,
+          code: "DUPLICATE_PURCHASE_ROWS",
+        })),
+        ...(Array.isArray(details) ? details : Object.entries(details).map(([field, message]) => ({ field, message }))).map((entry) => ({
+          ...entry,
+          rowIndex: Number.isInteger(entry.rowIndex) ? (payloadRowToCartRow[entry.rowIndex] ?? entry.rowIndex) : entry.rowIndex,
+        })),
+      ];
+      setServerPurchaseErrors(mapped);
+      const safeMessage = body?.message || body?.detail;
+      const safeCodes = new Set(["DUPLICATE_PURCHASE_ROWS", "RESOURCE_NOT_FOUND", "BAD_REQUEST", "VALIDATION_FAILED", "ALREADY_EXISTS", "CONFLICT", "NOT_ASSIGNED", "FORBIDDEN", "STOCK_OVERRIDE_REQUIRED"]);
+      if (error.isBackendConnectionError) {
+        toast.error("Backend connection failed. Check connection and retry.");
+      } else if ([401, 403].includes(error.response?.status) || ["SUPPORT_SESSION_ENDED", "SUPPORT_SESSION_READ_ONLY"].includes(body?.code)) {
+        return;
+      } else if (safeMessage && error.response?.status < 500 && safeCodes.has(body?.code)) {
+        toast.error(safeMessage);
+      } else if (error.response?.status >= 500) {
+        toast.error(`Purchase could not be saved. Reference: ${body?.correlationId || "not available"}`);
+      } else {
+        toast.error("Purchase could not be saved. Review the entries and try again.");
+      }
+      const firstRowIndex = mapped.find((entry) => Number.isInteger(entry.rowIndex))?.rowIndex;
+      if (firstRowIndex != null) {
+        document.getElementById(`purchase-row-${firstRowIndex}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     }
   };
 
@@ -1210,6 +1266,20 @@ const PurchaseFormPage = () => {
                 </div>
               </div>
             </div>
+            {purchaseDuplicates.length > 0 && (
+              <div className="border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">
+                Duplicate entries detected. {purchaseDuplicates.map((duplicate) => (
+                  <button
+                    key={`${duplicate.duplicateOfRowIndex}-${duplicate.rowIndex}`}
+                    type="button"
+                    className="ml-2 font-semibold underline"
+                    onClick={() => document.getElementById(`purchase-row-${duplicate.rowIndex}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                  >
+                    Rows {duplicate.duplicateOfRowIndex + 1} and {duplicate.rowIndex + 1}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="custom-scrollbar min-h-0 flex-1 overflow-x-auto lg:overflow-y-auto">
               {/* Phones scroll this table sideways rather than crushing eight columns into
                   ~380px; from lg the panel is wide enough to fit and no bar appears. */}
@@ -1257,7 +1327,8 @@ const PurchaseFormPage = () => {
                       return (
                         <React.Fragment key={item.uniqueId}>
                           <tr
-                            className={`purchase-line-card group transition-colors ${isEditing ? "bg-accent-soft/40" : "hover:bg-slate-50"}`}
+                            id={`purchase-row-${index}`}
+                            className={`purchase-line-card group transition-colors ${duplicateByRow.has(index) ? "bg-red-50 ring-1 ring-inset ring-red-300" : isEditing ? "bg-accent-soft/40" : "hover:bg-slate-50"}`}
                             style={{ animationDelay: `${80 + Math.min(index, 6) * 35}ms` }}
                           >
                             {showBranchColumn && (
@@ -1275,6 +1346,24 @@ const PurchaseFormPage = () => {
                                 {item.name}
                               </div>
                               <div className="truncate text-xs leading-tight text-slate-600" title={item.barcode}>{item.barcode}</div>
+                              {duplicateByRow.has(index) && (
+                                <button
+                                  type="button"
+                                  className="mt-1 text-left text-xs font-semibold text-red-700 underline"
+                                  onClick={() => document.getElementById(`purchase-row-${duplicateByRow.get(index)[0].rowIndex}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                                >
+                                  {duplicateByRow.get(index).map((duplicate, duplicateIndex) => (
+                                    <span key={`${duplicate.rowIndex}-${duplicate.duplicateOfRowIndex}-${duplicateIndex}`} className="block">
+                                      {duplicate.isOriginal ? `Original for row ${duplicate.rowIndex + 1}` : `Duplicate of row ${duplicate.duplicateOfRowIndex + 1}`}
+                                    </span>
+                                  ))}
+                                </button>
+                              )}
+                              {serverPurchaseErrors.filter((entry) => entry.rowIndex === index).map((entry, errorIndex) => (
+                                <div key={`${entry.code || entry.field}-${errorIndex}`} className="mt-1 text-xs font-semibold text-red-700">
+                                  {entry.message || entry.code || "Please review this row."}
+                                </div>
+                              ))}
                             </td>
                             <td className="px-0.5 py-2 text-right align-top tabular-nums text-slate-600">
                               <div className="leading-tight">{item.costPrice.toFixed(2)}</div>

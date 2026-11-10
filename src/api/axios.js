@@ -3,8 +3,8 @@ import toast from 'react-hot-toast';
 import { getToken, clearAuth, notifyAuthExpired } from '../utils/auth';
 import { clearSupportSession, isSupportSession } from '../utils/supportSession';
 import { SERVER_UNREACHABLE_EVENT } from '../utils/networkEvents';
+import { createResponseErrorHandler } from './responseErrorHandler';
 
-let isHandlingUnauthorized = false;
 const BACKEND_CONNECTION_ERROR_MESSAGE = 'Backend connection failed. Please check whether the server is running.';
 const TOAST_DEDUPE_MS = 3000;
 const recentErrorToasts = new Map();
@@ -146,104 +146,20 @@ const sendDelete = api.delete.bind(api);
 api.delete = (url, config) =>
   shareInFlight(fingerprint('delete', url, null, config), () => sendDelete(url, config));
 
+const handleResponseError = createResponseErrorHandler({
+  toast,
+  getToken,
+  clearAuth,
+  notifyAuthExpired,
+  clearSupportSession,
+  isSupportSession,
+  windowRef: typeof window === 'undefined' ? undefined : window,
+  serverUnreachableEvent: SERVER_UNREACHABLE_EVENT,
+});
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    // Requests marked background, reachability probes, automatic queue pushes, must
-    // never hijack the UI. A probe that meets an expired token would otherwise throw a
-    // cashier onto the login screen in the middle of a checkout, and a probe that fails
-    // on purpose would toast a connection error every time it ran.
-    const isBackgroundRequest = error.config?.meta?.background === true;
-
-    if (!error.response) {
-      error.isBackendConnectionError = true;
-      error.response = {
-        status: 0,
-        data: {
-          message: BACKEND_CONNECTION_ERROR_MESSAGE,
-        },
-      };
-      // A request that died with no response at all is the strongest hint the app gets
-      // that the server is gone, and it is the case navigator.onLine misses completely,
-      // a live router with a dead ISP or VPS reads as fully online. Announced as an event
-      // rather than an import so this module keeps no dependency on the network store,
-      // which reaches back here through the reachability probe.
-      //
-      // Only a suspicion: utils/networkStatus.js confirms with the server before it
-      // changes anything. Background requests count too, the reachability probe itself
-      // is excluded there by its own guard, not here.
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent(SERVER_UNREACHABLE_EVENT));
-      }
-      if (!isBackgroundRequest) {
-        toast.error(BACKEND_CONNECTION_ERROR_MESSAGE, { id: 'backend-connection-error' });
-      }
-      return Promise.reject(error);
-    }
-
-    if (isBackgroundRequest) {
-      return Promise.reject(error);
-    }
-
-    const status = error.response.status;
-    const message = error.response.data?.message || error.response.data?.detail || 'Something went wrong!';
-    const code = error.response.data?.code;
-
-    // A revoked or read-only support session is not the shop's problem, say so plainly
-    // instead of telling the operator their own session expired.
-    if (code === 'SUPPORT_SESSION_ENDED') {
-      toast.error('This support session has ended. Open a new one from the control panel.');
-      clearSupportSession();
-      clearAuth();
-      notifyAuthExpired();
-      return Promise.reject(error);
-    }
-    if (code === 'SUPPORT_SESSION_READ_ONLY') {
-      toast.error('Read-only support session. This change was not saved.');
-      return Promise.reject(error);
-    }
-
-    if (status === 401) {
-      if (!isHandlingUnauthorized) {
-        isHandlingUnauthorized = true;
-        toast.error('Session expired. Please log in again.');
-        clearAuth();
-        notifyAuthExpired();
-        if (window.location.pathname !== '/login') {
-          window.location.replace('/login');
-        }
-        window.setTimeout(() => {
-          isHandlingUnauthorized = false;
-        }, 500);
-      }
-    } else if (status === 403 && !getToken()) {
-      if (!isHandlingUnauthorized) {
-        isHandlingUnauthorized = true;
-        clearAuth();
-        notifyAuthExpired();
-        if (window.location.pathname !== '/login') {
-          window.location.replace('/login');
-        }
-        window.setTimeout(() => {
-          isHandlingUnauthorized = false;
-        }, 500);
-      }
-    } else if (status === 402) {
-      console.warn('Subscription Expired! Redirecting to plans...');
-      toast.error('Subscription Expired! Please renew your plan.');
-      if (window.location.pathname !== '/pricing') {
-        window.location.href = '/pricing';
-      }
-    } else if (status === 403) {
-      toast.error("Access Denied! You don't have permission to perform this action.");
-    } else if (status === 500) {
-      toast.error(`Server Error: ${message}`);
-    } else if (status !== 400 && status !== 404) {
-      toast.error(message);
-    }
-
-    return Promise.reject(error);
-  }
+  (error) => handleResponseError(error)
 );
 
 export default api;
