@@ -11,7 +11,8 @@
     "check:colours": "node scripts/check-colour-budget.mjs",
     "build:check": "npm run check:colours && npm run build && npm run check:bundle",
     "preview": "vite preview",
-    "test:promotions": "node --test \"src/offline/__tests__/promotionEngine.corpus.test.mjs\""
+    "test:promotions": "node --test \"src/offline/__tests__/promotionEngine.corpus.test.mjs\"",
+    "test:receipts": "node --test src/utils/__tests__/receiptSettings.test.mjs src/utils/__tests__/receiptRenderer.test.mjs"
   },
   "browserslist": {
     "production": [

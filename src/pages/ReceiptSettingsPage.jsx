@@ -913,7 +913,7 @@ const ReceiptSettingsPage = () => {
                                 buttonClassName="h-9 py-0"
                               />
 
-                              {/* Font size, hidden for LOGO, SEPARATOR, BLANK, ITEM_TABLE */}
+                              {/* Font size, hidden for LOGO, SEPARATOR, BLANK */}
                               {!isNoFormat && !isLogoLine ? (
                                 <CustomSelect
                                   value={line.fontSize}
@@ -1117,6 +1117,22 @@ const ReceiptSettingsPage = () => {
                                     />
                                   </label>
                                 ))}
+
+                                <div className="border-t border-slate-200 pt-3">
+                                  <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Secondary Item Text</div>
+                                  <div className="grid gap-2 sm:grid-cols-2">
+                                    <label className="block">
+                                      <span className="mb-1 block text-[11px] font-medium text-slate-500">Font size</span>
+                                      <CustomSelect
+                                        value={itemTableCfg.secondaryFontSize || Math.max(8, Number(line.fontSize || 11) - 2)}
+                                        onChange={(v) => updateItemTableCfg('secondaryFontSize', Number(v))}
+                                        options={RECEIPT_LINE_FONT_SIZE_OPTIONS}
+                                        className="w-full"
+                                        buttonClassName="h-8 py-0"
+                                      />
+                                    </label>
+                                  </div>
+                                </div>
 
                                 {/* Column headings, free text so a shop can print them in Sinhala */}
                                 {itemTableCfg.showHeader ? (

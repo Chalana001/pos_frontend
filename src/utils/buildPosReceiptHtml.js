@@ -474,7 +474,9 @@ const buildItemRows = (items, settings, cfg, { nameSize = 11, lkr, amt = lkr } =
   const src = settings?.itemNameSource;
   const showWarranty = settings?.showWarranty !== false;
   const tdStyle = `font-size:${nameSize}px`;
-  const smallStyle = `font-size:${Math.max(7, nameSize - 2)}px`;
+  const secondarySize = cfg.secondaryFontSize ?? Math.max(7, nameSize - 2);
+  const secondaryStyle = `font-size:${secondarySize}px;color:#444`;
+  const strikeStyle = `font-size:${secondarySize}px;color:#888`;
   const compact = !cfg.showUnitPrice && !cfg.showQty;
 
   const resolveName = (item) => {
@@ -482,7 +484,7 @@ const buildItemRows = (items, settings, cfg, { nameSize = 11, lkr, amt = lkr } =
     return src === 'ALT' && item.altName?.trim() ? item.altName : primaryName;
   };
   const warrantyHtml = (item) => (showWarranty && item.warrantyLabel
-    ? `<div class="muted item-sub" style="${smallStyle}">Warranty: ${esc(item.warrantyLabel)}` +
+    ? `<div class="item-sub" style="${secondaryStyle}">Warranty: ${esc(item.warrantyLabel)}` +
       (item.warrantyPeriodValue && item.warrantyPeriodUnit
         ? ` (${esc(item.warrantyPeriodValue)} ${esc(item.warrantyPeriodUnit)})`
         : '') +
@@ -512,7 +514,7 @@ const buildItemRows = (items, settings, cfg, { nameSize = 11, lkr, amt = lkr } =
         : cfg.labelDiscount;
       parts.push(`${esc(label)}: -${lkr(manualPart)}`);
     }
-    return `<tr><td colspan="${span}" class="muted itl item-disc" style="${smallStyle}">${parts.join(' + ')}</td></tr>`;
+    return `<tr><td colspan="${span}" class="itl item-disc" style="${secondaryStyle}">${parts.join(' + ')}</td></tr>`;
   };
 
   if (cfg.layout === 'COLUMNS') {
@@ -547,7 +549,7 @@ const buildItemRows = (items, settings, cfg, { nameSize = 11, lkr, amt = lkr } =
       const hasDiscount = discount > 0.001 && baseTotal > 0 && qty > 0;
       const effUnit = hasDiscount ? unitPrice * (lineTotal / baseTotal) : unitPrice;
       const marked = hasDiscount && cfg.showStrike
-        ? `<s style="${smallStyle}">${money(unitPrice)}</s>`
+        ? `<s style="${strikeStyle}">${money(unitPrice)}</s>`
         : money(unitPrice);
       return (
         `<tr><td colspan="${span}" class="item-name" style="${tdStyle}">${esc(resolveName(item))}${warrantyHtml(item)}</td></tr>` +
@@ -591,7 +593,7 @@ const buildItemRows = (items, settings, cfg, { nameSize = 11, lkr, amt = lkr } =
       const priceCell = !cfg.showUnitPrice
         ? ''
         : hasDiscount && cfg.showStrike
-          ? `<s style="${smallStyle}">${money(unitPrice)}</s> ${withLabel(cfg.labelOurPrice, money(effUnit))}`
+          ? `<s style="${strikeStyle}">${money(unitPrice)}</s> ${withLabel(cfg.labelOurPrice, money(effUnit))}`
           : withLabel(cfg.labelPrice, money(unitPrice));
 
       const nameHtml = `${esc(resolveName(item))}${warrantyHtml(item)}`;
@@ -736,7 +738,7 @@ export const buildPosReceiptHtml = ({
     `.item-sub{font-weight:400}` +
     `.item-disc{padding-left:8px}` +
     `.right{text-align:right}.center{text-align:center}.nowrap{white-space:nowrap}` +
-    `.credits{margin-top:4px;text-align:center;font-size:9px;color:#666;line-height:1.5}` +
+    `.credits{margin-top:4px;text-align:center;font-size:10px;color:#333;line-height:1.5}` +
     `</style></head><body>${bills}</body></html>`
   );
 };

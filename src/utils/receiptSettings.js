@@ -162,8 +162,18 @@ export const ITEM_TABLE_CONFIG_DEFAULTS = {
   showQtyUnit: false,
   showDiscountLine: false,
   labelDiscount: 'Discount',
+  // Optional secondary typography override. Missing values deliberately remain legacy-derived
+  // so old templates keep the exact nameSize - 2 behavior until an administrator chooses one.
+  secondaryFontSize: null,
   // Heading over the total column in the COLUMNS layout; labelAmount is the STACKED one.
   labelTotal: 'Total',
+};
+
+const normalizeItemTableSecondaryFontSize = (value) => {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return null;
+  return Math.max(8, Math.min(24, Math.round(numeric)));
 };
 
 export const parseItemTableConfig = (customText) => {
@@ -192,6 +202,7 @@ export const parseItemTableConfig = (customText) => {
     showQtyUnit: flag('showQtyUnit'),
     showDiscountLine: flag('showDiscountLine'),
     labelDiscount: text('labelDiscount'),
+    secondaryFontSize: normalizeItemTableSecondaryFontSize(raw.secondaryFontSize),
     labelTotal: text('labelTotal'),
   };
 };
