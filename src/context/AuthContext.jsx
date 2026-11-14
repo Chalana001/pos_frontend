@@ -23,6 +23,7 @@ import { createLocalPinRecord, isLegacyPinRecord, verifyLocalPin } from "../offl
 import useNetworkStatus from "../hooks/useNetworkStatus";
 import { clearModules, hydrateModulesFromCache, setModules } from "../utils/moduleAccess";
 import { clearSupportSession, consumeSupportSessionFromUrl } from "../utils/supportSession";
+import { usersAPI } from "../api/users.api";
 
 const AuthContext = createContext(null);
 
@@ -34,6 +35,14 @@ export const AuthProvider = ({ children }) => {
   const [authMode, setAuthMode] = useState(null);
   const [offlineCandidate, setOfflineCandidate] = useState(null);
   const [offlineCandidates, setOfflineCandidates] = useState([]);
+  const [rbacState, setRbacState] = useState({
+    permissionKeys: [],
+    ownerPermissionKeys: [],
+    owner: false,
+    roleId: null,
+    rbacVersion: 0,
+    loaded: false,
+  });
 
   const refreshOfflineCandidate = useCallback(async () => {
     const [cachedUser, enrolledUsers] = await Promise.all([
@@ -117,6 +126,33 @@ export const AuthProvider = ({ children }) => {
     }
   }, [refreshModules, syncCachedUser]);
 
+  const refreshRbac = useCallback(async () => {
+    if (!getToken()) {
+      setRbacState({ permissionKeys: [], ownerPermissionKeys: [], owner: false, roleId: null, rbacVersion: 0, loaded: false });
+      return null;
+    }
+    setRbacState({ permissionKeys: [], ownerPermissionKeys: [], owner: false, roleId: null, rbacVersion: 0, loaded: false });
+    const response = await usersAPI.currentEffectivePermissions();
+    const next = response.data;
+    setRbacState({
+      permissionKeys: next.permissionKeys || [],
+      ownerPermissionKeys: next.ownerPermissionKeys || [],
+      owner: !!next.owner,
+      roleId: next.roleId ?? null,
+      rbacVersion: next.rbacVersion || 0,
+      loaded: true,
+    });
+    return next;
+  }, []);
+
+  const can = useCallback((permissionKey) => {
+    if (rbacState.loaded) {
+      return rbacState.permissionKeys.includes(permissionKey)
+        || rbacState.ownerPermissionKeys.includes(permissionKey);
+    }
+    return false;
+  }, [rbacState]);
+
   useEffect(() => {
     const bootstrapAuth = async () => {
       // A support session arrives as a token in the URL fragment. Take it before anything
@@ -144,6 +180,7 @@ export const AuthProvider = ({ children }) => {
           setUserState(supportUser);
           setAuthMode("online");
           await fetchAndStoreSubscription(supportUser);
+          await refreshRbac();
         } catch {
           // Expired or already-revoked token, fall through to the normal paths below
           // so the operator sees the login screen rather than a blank app.
@@ -167,6 +204,7 @@ export const AuthProvider = ({ children }) => {
           setAuthMode("online");
           setUserState(currentUser);
           await fetchAndStoreSubscription(currentUser);
+          await refreshRbac();
         } else if (offlineSessionUser) {
           if (offlineSessionUser.planName === "FREE" || offlineSessionUser.planName === "MONTHLY_DEMO") {
             await clearFreeLocalSalesIfNewDay();
@@ -208,7 +246,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     bootstrapAuth();
-  }, [fetchAndStoreSubscription, isOnline, refreshOfflineCandidate]);
+  }, [fetchAndStoreSubscription, isOnline, refreshOfflineCandidate, refreshRbac]);
 
   useEffect(() => {
     const handleAuthExpired = () => {
@@ -217,6 +255,7 @@ export const AuthProvider = ({ children }) => {
       setLoading(false);
       setAuthMode(null);
       clearOfflineSession();
+      setRbacState({ permissionKeys: [], ownerPermissionKeys: [], owner: false, roleId: null, rbacVersion: 0, loaded: false });
     };
 
     const handleStorage = (event) => {
@@ -260,6 +299,7 @@ export const AuthProvider = ({ children }) => {
     setUserState(userData);
     await syncCachedUser(userData);
     await fetchAndStoreSubscription(userData);
+    await refreshRbac();
 
     return userData;
   };
@@ -344,6 +384,7 @@ export const AuthProvider = ({ children }) => {
     // Never leave one shop's package behind on a shared device.
     clearModules();
     clearSupportSession();
+    setRbacState({ permissionKeys: [], ownerPermissionKeys: [], owner: false, roleId: null, rbacVersion: 0, loaded: false });
     setUserState(null);
     setPlanLoading(false);
     setAuthMode(null);
@@ -364,7 +405,10 @@ export const AuthProvider = ({ children }) => {
     offlineCandidate,
     offlineCandidates,
     canUnlockOffline: offlineCandidates.length > 0,
-  }), [authMode, isOnline, loading, offlineCandidate, offlineCandidates, planLoading, user]);
+    rbacState,
+    refreshRbac,
+    can,
+  }), [authMode, can, isOnline, loading, offlineCandidate, offlineCandidates, planLoading, rbacState, refreshRbac, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

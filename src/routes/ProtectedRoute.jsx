@@ -2,15 +2,20 @@ import React, { useMemo, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { hasPermission } from '../utils/permissions';
+import { canUseEffectivePermission, hasPermission } from '../utils/permissions';
 import { hasPlanFeature } from '../utils/subscriptionFeatures';
 import { canOpenPath, moduleForPath } from '../utils/moduleAccess';
 import LockedFeatureDialog from '../components/common/LockedFeatureDialog';
 
 const ProtectedRoute = ({ children, permission, feature, requiresOnline = false, skipModuleGate = false }) => {
-  const { user, isAuthenticated, loading, planLoading, hasOnlineSession } = useAuth();
+  const { user, isAuthenticated, loading, planLoading, hasOnlineSession, isOfflineSession, rbacState } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
+  const hasPermissionForUi = (permissionKey) => {
+    if (isOfflineSession) return hasPermission(user?.role, permissionKey);
+    if (!rbacState.loaded) return false;
+    return canUseEffectivePermission(rbacState.permissionKeys, rbacState.ownerPermissionKeys, permissionKey);
+  };
 
   // Which locked path the reader has already dismissed. Stored as the path rather than a
   // boolean so walking to a *different* locked page shows the dialog again instead of
@@ -23,14 +28,14 @@ const ProtectedRoute = ({ children, permission, feature, requiresOnline = false,
   // they just got blocked on.
   const fallbackPath = useMemo(() => {
     const candidates = [
-      hasPermission(user?.role, 'ACCESS_POS') ? '/pos' : null,
-      hasPermission(user?.role, 'VIEW_DASHBOARD') ? '/dashboard' : null,
-      hasPermission(user?.role, 'VIEW_SALES') ? '/sales' : null,
-      hasPermission(user?.role, 'VIEW_ITEMS') ? '/items' : null,
+      hasPermissionForUi('ACCESS_POS') ? '/pos' : null,
+      hasPermissionForUi('VIEW_DASHBOARD') ? '/dashboard' : null,
+      hasPermissionForUi('VIEW_SALES') ? '/sales' : null,
+      hasPermissionForUi('VIEW_ITEMS') ? '/items' : null,
     ].filter(Boolean);
     // Items is a core module and can never be switched off, so this always resolves.
     return candidates.find((path) => canOpenPath(path)) ?? '/items';
-  }, [user?.role]);
+  }, [isOfflineSession, rbacState.loaded, rbacState.ownerPermissionKeys, rbacState.permissionKeys, user?.role]);
 
   // The spinner belongs to the FIRST load only.
   //
@@ -73,7 +78,7 @@ const ProtectedRoute = ({ children, permission, feature, requiresOnline = false,
   // waiting or retrying will open them. The till is the only thing that works, so that is
   // where it goes.
   if (requiresOnline && !hasOnlineSession) {
-    if (hasPermission(user?.role, 'ACCESS_POS')) {
+    if (hasPermissionForUi('ACCESS_POS')) {
       // Deliberately not `replace`: leaving the entry in history means Back is a way out of
       // an unwanted bounce, rather than a dead key.
       return <Navigate to="/pos" />;
@@ -89,7 +94,7 @@ const ProtectedRoute = ({ children, permission, feature, requiresOnline = false,
     );
   }
 
-  if (permission && !hasPermission(user.role, permission)) {
+  if (permission && !hasPermissionForUi(permission)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">

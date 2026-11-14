@@ -12,9 +12,10 @@ import Button from "../components/common/Button";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import CustomSelect from "../components/common/CustomSelect";
 import SharedModal from "../components/common/Modal";
+import { isAssignableOperationalRole } from "../utils/rbacUi";
 
 const Users = () => {
-    const { user } = useAuth();
+    const { user, can, rbacState, refreshRbac } = useAuth();
     const { branches } = useBranch(); // for display / assign branch
     const { selectedBranchId } = useBranch();
 
@@ -31,6 +32,8 @@ const Users = () => {
     const [createOpen, setCreateOpen] = useState(false);
     const [resetOpen, setResetOpen] = useState(false);
     const [assignBranchOpen, setAssignBranchOpen] = useState(false);
+    const [roleOptions, setRoleOptions] = useState([]);
+    const [roleOpen, setRoleOpen] = useState(false);
 
     const [selectedUser, setSelectedUser] = useState(null);
 
@@ -49,8 +52,10 @@ const Users = () => {
     const [assignForm, setAssignForm] = useState({
         branchId: "",
     });
+    const [roleForm, setRoleForm] = useState({ roleId: "" });
 
     const isAdmin = user?.role === "ADMIN";
+    const canManageUsers = isAdmin || (rbacState.loaded && (can("users.manage") || rbacState.owner));
     const roleFilterOptions = [
         { value: "ALL", label: "All Roles" },
         { value: "ADMIN", label: "ADMIN" },
@@ -88,10 +93,12 @@ const Users = () => {
     };
 
     useEffect(() => {
-        if (!isAdmin) return;
+        if (!isAdmin && !(rbacState.loaded && (can("users.manage") || rbacState.owner))) return;
         fetchUsers();
-         
-    }, [isAdmin]);
+        usersAPI.roles().then((response) => setRoleOptions((response.data || []).filter(isAssignableOperationalRole))).catch((error) => {
+            toast.error(error?.response?.data?.detail || "Failed to fetch operational roles");
+        });
+    }, [isAdmin, can, rbacState]);
 
     const branchNameById = useMemo(() => {
         const map = new Map();
@@ -197,6 +204,38 @@ const Users = () => {
         setAssignBranchOpen(true);
     };
 
+    const openRoleAssignment = (u) => {
+        setSelectedUser(u);
+        setRoleForm({ roleId: u.roleId ? String(u.roleId) : "" });
+        setRoleOpen(true);
+    };
+
+    const assignRole = async () => {
+        if (!selectedUser || !roleForm.roleId) return;
+        try {
+            const role = roleOptions.find((candidate) => Number(candidate.id) === Number(roleForm.roleId));
+            if (!isAssignableOperationalRole(role)) {
+                toast.error("Only active operational roles can be assigned here");
+                return;
+            }
+            if (selectedUser.rbacVersion == null) {
+                toast.error("User role version is unavailable; refresh and retry");
+                return;
+            }
+            await usersAPI.assignRole(selectedUser.id, {
+                roleId: Number(roleForm.roleId),
+                expectedVersion: selectedUser.rbacVersion,
+            });
+            toast.success("Role assigned");
+            setRoleOpen(false);
+            await fetchUsers();
+            await refreshRbac();
+        } catch (err) {
+            if (err?.response?.status === 409) toast.error("User changed elsewhere; refresh and retry");
+            else toast.error(err?.response?.data?.detail || "Failed to assign role");
+        }
+    };
+
     const handleAssignBranch = async () => {
         if (!selectedUser) return;
         if (!assignForm.branchId) {
@@ -293,6 +332,10 @@ const Users = () => {
                             Assign Branch
                         </Button>
 
+                        <Button size="sm" variant="outline" onClick={() => openRoleAssignment(u)}>
+                            <Shield size={16} className="mr-1" /> Assign Role
+                        </Button>
+
                         {/* ✅ Reset password (allowed) */}
                         <Button
                             size="sm"
@@ -309,14 +352,14 @@ const Users = () => {
     ];
 
     // ---------- Non Admin ----------
-    if (!isAdmin) {
+    if (!canManageUsers) {
         return (
             <div className="page-enter space-y-6">
                 <h1 className="text-3xl font-bold text-slate-800">User Management</h1>
                 <Card className="ops-alert-card" style={{ animationDelay: "70ms" }}>
                     <div className="p-4 bg-warning-soft border border-warning-border rounded-lg">
                         <p className="text-sm text-warning">
-                            ⚠️ Only ADMIN can access this page.
+                            ⚠️ Operational role-manager or tenant OWNER authority required.
                         </p>
                     </div>
                 </Card>
@@ -439,6 +482,14 @@ const Users = () => {
                 <p className="text-xs text-slate-500 mt-3">
                     Note: Branch is required for CASHIER/MANAGER.
                 </p>
+            </SharedModal>
+
+            <SharedModal isOpen={roleOpen} onClose={() => setRoleOpen(false)} title="Assign Operational Role">
+                <div className="space-y-4">
+                    <p className="text-sm text-slate-600">OWNER is managed separately and cannot be assigned here.</p>
+                    <CustomSelect value={roleForm.roleId} onChange={(value) => setRoleForm({ roleId: value })} options={roleOptions.map((role) => ({ value: String(role.id), label: role.displayName }))} />
+                    <Button onClick={assignRole} disabled={!roleForm.roleId}>Assign Role</Button>
+                </div>
             </SharedModal>
 
             {/* Assign Branch Modal */}

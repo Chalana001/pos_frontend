@@ -67,6 +67,8 @@ const AppConfigurationPage = lazy(() => import('../pages/AppConfigurationPage'))
 const CashDenominationsSettingsPage = lazy(() => import('../pages/CashDenominationsSettingsPage'));
 const DiningTablesPage = lazy(() => import('../pages/DiningTablesPage'));
 const Users = lazy(() => import('../pages/Users'));
+const RoleManagementPage = lazy(() => import('../pages/RoleManagementPage'));
+const TenantOwnershipPage = lazy(() => import('../pages/TenantOwnershipPage'));
 const SubscriptionPage = lazy(() => import('../pages/SubscriptionPage'));
 const VersionHistoryPage = lazy(() => import('../pages/VersionHistoryPage'));
 const RecipeIngredientsImportPage = lazy(() => import('../pages/RecipeIngredientsImportPage'));
@@ -226,6 +228,8 @@ const AppRoutes = () => {
         <Route path="dining-tables" element={<ProtectedRoute permission="MANAGE_BRANCHES" feature="DINING_TABLES" requiresOnline>{withSuspense(<DiningTablesPage />)}</ProtectedRoute>} />
         <Route path="receipt-settings" element={<ProtectedRoute permission="MANAGE_BRANCHES" requiresOnline>{withSuspense(<ReceiptSettingsPage />)}</ProtectedRoute>} />
         <Route path="users" element={<ProtectedRoute permission="MANAGE_USERS" feature="USER_MANAGEMENT" requiresOnline>{withSuspense(<Users />)}</ProtectedRoute>} />
+        <Route path="roles" element={<ProtectedRoute permission="MANAGE_USERS" feature="USER_MANAGEMENT" requiresOnline>{withSuspense(<RoleManagementPage />)}</ProtectedRoute>} />
+        <Route path="tenant-ownership" element={<ProtectedRoute permission="MANAGE_USERS" feature="USER_MANAGEMENT" requiresOnline>{withSuspense(<TenantOwnershipPage />)}</ProtectedRoute>} />
         <Route path="settings/payment-methods" element={<ProtectedRoute permission="MANAGE_PAYMENT_METHODS" requiresOnline>{withSuspense(<PaymentMethodsSettingsPage />)}</ProtectedRoute>} />
         <Route path="version-history" element={withSuspense(<VersionHistoryPage />)} />
       </Route>

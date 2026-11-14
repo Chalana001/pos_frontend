@@ -75,8 +75,57 @@ export const PERMISSIONS = {
   MANAGE_PAYMENT_METHODS: [ROLES.MANAGER, ROLES.ADMIN],
 };
 
+// The backend catalog is authoritative once effective permissions have loaded. These
+// aliases keep the existing route/menu names readable without creating a second grant list.
+export const BACKEND_PERMISSION_ALIASES = Object.freeze({
+  VIEW_DASHBOARD: 'reports.view',
+  VIEW_REPORTS: 'reports.view',
+  ACCESS_POS: 'sales.create',
+  VIEW_SALES: 'sales.view',
+  CANCEL_ORDERS: 'orders.cancel',
+  PROCESS_RETURNS: 'sales.return',
+  MANAGE_WARRANTY_SETTINGS: 'sales.view',
+  MANAGE_PROMOTIONS: 'promotions.manage',
+  VIEW_PROMOTION_HISTORY: 'promotions.view',
+  APPROVE_PROMOTIONS: 'promotions.approve',
+  MANAGE_PROMOTION_SETTINGS: 'promotions.settings.manage',
+  MANAGE_PROMOTION_CODES: 'promotions.codes.manage',
+  MANAGE_CUSTOMER_SEGMENTS: 'customers.view',
+  VIEW_LOYALTY: 'customers.view',
+  MANAGE_LOYALTY: 'settings.manage',
+  MANAGE_LOYALTY_SETTINGS: 'settings.manage',
+  MANAGE_CUSTOMERS: 'customers.view',
+  MANAGE_ITEMS: 'products.edit',
+  VIEW_ITEMS: 'products.view',
+  VIEW_STOCK: 'inventory.view',
+  ADJUST_STOCK: 'inventory.adjust',
+  TRANSFER_STOCK: 'inventory.transfer',
+  VIEW_PURCHASES: 'purchases.view',
+  NEW_PURCHASE: 'purchases.create',
+  AMEND_PURCHASE: 'purchases.edit',
+  PROCESS_PURCHASE_RETURNS: 'purchases.return',
+  MANAGE_SUPPLIERS: 'suppliers.manage',
+  MANAGE_SHIFTS: 'shifts.view',
+  MANAGE_SHIFTS_HISTORY: 'shifts.view',
+  RECORD_EXPENSES: 'expenses.create',
+  MANAGE_BANK_ACCOUNTS: 'settings.manage',
+  MANAGE_USERS: 'users.manage',
+  MANAGE_BRANCHES: 'branches.manage',
+  MANAGE_APP_CONFIGURATION: 'settings.manage',
+  MANAGE_PAYMENT_METHODS: 'settings.manage',
+});
+
+export const backendPermissionFor = (permission) =>
+  BACKEND_PERMISSION_ALIASES[permission] || permission;
+
 export const hasPermission = (userRole, permission) => {
   return PERMISSIONS[permission]?.includes(userRole) || false;
+};
+
+export const canUseEffectivePermission = (permissionKeys, ownerPermissionKeys, permission) => {
+  if (!Array.isArray(permissionKeys) || !Array.isArray(ownerPermissionKeys)) return false;
+  const backendKey = backendPermissionFor(permission);
+  return permissionKeys.includes(backendKey) || ownerPermissionKeys.includes(backendKey);
 };
 
 export const canAccessAllBranches = (userRole) => {
