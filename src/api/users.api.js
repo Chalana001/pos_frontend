@@ -9,6 +9,7 @@ export const usersAPI = {
   accountUsage: () => api.get("/users/account-usage"),
   assignableRoles: () => api.get("/users/assignable-roles"),
   assignRole: (userId, payload) => api.put(`/users/${userId}/role`, payload),
+  transferOwnership: (payload) => api.post("/users/ownership/transfer", payload),
 
   salesFilter: (params = {}) => api.get("/users/sales-filter", { params }),
 

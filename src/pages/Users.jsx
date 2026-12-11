@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "react-hot-toast";
-import { Search, UserPlus, Shield, KeyRound, ToggleLeft, ToggleRight } from "lucide-react";
+import { Search, UserPlus, Shield, KeyRound, Crown, ToggleLeft, ToggleRight } from "lucide-react";
 
 import { usersAPI } from "../api/users.api";
 import { useAuth } from "../context/AuthContext";
@@ -15,7 +15,7 @@ import CustomSelect from "../components/common/CustomSelect";
 import SharedModal from "../components/common/Modal";
 
 const Users = () => {
-    const { user } = useAuth();
+    const { user, refreshCurrentUser } = useAuth();
     const { branches } = useBranch(); // for display / assign branch
     const { selectedBranchId } = useBranch();
 
@@ -34,6 +34,9 @@ const Users = () => {
     const [createOpen, setCreateOpen] = useState(false);
     const [resetOpen, setResetOpen] = useState(false);
     const [assignBranchOpen, setAssignBranchOpen] = useState(false);
+    const [ownershipTransferOpen, setOwnershipTransferOpen] = useState(false);
+    const [ownershipTargetId, setOwnershipTargetId] = useState("");
+    const [ownershipTransferBusy, setOwnershipTransferBusy] = useState(false);
 
     const [selectedUser, setSelectedUser] = useState(null);
 
@@ -58,6 +61,11 @@ const Users = () => {
     const canCreateUsers = hasPermission(user, "users.create") && canAssignBranches;
     const canManageStatus = hasPermission(user, "users.manage-status");
     const canResetPassword = hasPermission(user, "users.reset-password");
+    const canTransferOwnership = Boolean(user?.authorization?.owner)
+        && hasPermission(user, "owner.transfer");
+    const ownershipCandidates = users.filter((candidate) => candidate.enabled
+        && candidate.id !== user?.id
+        && candidate.roleKey !== "OWNER");
     const roleFilters = new Map(users.filter((u) => u.roleKey || u.role)
         .map((u) => [u.roleKey || u.role, u.roleName || u.role]));
     assignableRoles.forEach((role) => roleFilters.set(role.roleKey, role.displayName));
@@ -274,6 +282,37 @@ const Users = () => {
         }
     };
 
+    const openOwnershipTransfer = () => {
+        setOwnershipTargetId("");
+        setOwnershipTransferOpen(true);
+    };
+
+    const handleOwnershipTransfer = async () => {
+        const target = ownershipCandidates.find((candidate) => String(candidate.id) === ownershipTargetId);
+        if (!target) {
+            toast.error("Choose an enabled account to receive ownership");
+            return;
+        }
+        setOwnershipTransferBusy(true);
+        try {
+            const result = await usersAPI.transferOwnership({
+                targetUserId: Number(target.id),
+                expectedOwnerUserId: Number(user.id),
+            });
+            toast.success(`${result.data.newOwnerUsername} is now the Owner. Your account is now Admin.`);
+            setOwnershipTransferOpen(false);
+            await refreshCurrentUser();
+            const rolesResult = await usersAPI.assignableRoles();
+            setAssignableRoles(rolesResult.data || []);
+            fetchUsers();
+        } catch (err) {
+            console.error(err);
+            toast.error(err?.response?.data?.message || "Ownership transfer failed. Your selection was kept.");
+        } finally {
+            setOwnershipTransferBusy(false);
+        }
+    };
+
     // ---------- Table ----------
     const columns = [
         { header: "ID", accessor: "id" },
@@ -362,14 +401,21 @@ const Users = () => {
 
     return (
         <div className="page-enter space-y-6">
-            <div className="page-section-enter flex items-center justify-between gap-4" style={{ animationDelay: "40ms" }}>
+            <div className="page-section-enter flex flex-wrap items-center justify-between gap-4" style={{ animationDelay: "40ms" }}>
                 <h1 className="text-3xl font-bold text-slate-800">User Management</h1>
-                {canCreateUsers && (
-                    <Button disabled={!accountUsage || accountUsage.remaining === 0} onClick={() => setCreateOpen(true)}>
-                        <UserPlus size={18} className="mr-2" />
-                        Add User
-                    </Button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                    {canTransferOwnership && (
+                        <Button variant="secondary" onClick={openOwnershipTransfer}>
+                            <Crown size={18} className="mr-2" /> Transfer Ownership
+                        </Button>
+                    )}
+                    {canCreateUsers && (
+                        <Button disabled={!accountUsage || accountUsage.remaining === 0} onClick={() => setCreateOpen(true)}>
+                            <UserPlus size={18} className="mr-2" />
+                            Add User
+                        </Button>
+                    )}
+                </div>
             </div>
 
             {canCreateUsers && (
@@ -587,6 +633,38 @@ const Users = () => {
                         Cancel
                     </Button>
                     <Button onClick={handleResetPassword}>Reset</Button>
+                </div>
+            </SharedModal>
+
+            {/* Ownership transfer modal */}
+            <SharedModal isOpen={ownershipTransferOpen} onClose={() => setOwnershipTransferOpen(false)}
+                title="Transfer tenant ownership">
+                <div className="space-y-4">
+                    <p className="text-sm text-slate-600">
+                        The selected enabled account becomes Owner. Your account becomes Admin, and both changes take effect on the next request.
+                    </p>
+                    <div>
+                        <label className="text-sm font-medium text-slate-700">New Owner</label>
+                        <CustomSelect value={ownershipTargetId} onChange={setOwnershipTargetId}
+                            options={ownershipCandidates.map((candidate) => ({
+                                value: String(candidate.id),
+                                label: `${candidate.username} · ${candidate.roleName || candidate.role}`,
+                            }))}
+                            valueKey="value" labelKey="label" placeholder="Select an enabled user"
+                            className="mt-1" buttonClassName="input" />
+                        {ownershipCandidates.length === 0 && (
+                            <p className="mt-2 text-xs text-warning">No other enabled tenant account can receive ownership.</p>
+                        )}
+                    </div>
+                    <p className="text-xs text-slate-500">
+                        This does not create an account and does not change the five-account limit.
+                    </p>
+                </div>
+                <div className="mt-4 flex justify-end gap-2">
+                    <Button variant="secondary" disabled={ownershipTransferBusy}
+                        onClick={() => setOwnershipTransferOpen(false)}>Cancel</Button>
+                    <Button disabled={ownershipTransferBusy || !ownershipTargetId}
+                        onClick={handleOwnershipTransfer}>Transfer ownership</Button>
                 </div>
             </SharedModal>
         </div>
