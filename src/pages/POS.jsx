@@ -25,6 +25,7 @@ import { ORDER_TYPES, DISCOUNT_TYPES, ItemType, SALE_MODES } from "../utils/cons
 import { useAuth } from "../context/AuthContext";
 import { useBranch } from "../context/BranchContext";
 import { useAppConfiguration } from "../context/AppConfigurationContext";
+import { hasPermission } from "../utils/permissions";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import Button from "../components/common/Button";
 import Modal from "../components/common/Modal";
@@ -147,17 +148,29 @@ const getStockOverrideShortages = (error) => {
   });
 };
 
-const canRoleConfirmStockOverride = (role, configuration = {}) => {
+const canRoleConfirmStockOverride = (user, configuration = {}) => {
+  const role = user?.role;
   if (role === "SUPER_ADMIN") return true;
+
+  const hasAuthorizationContract = Array.isArray(user?.authorization?.effectivePermissionKeys);
+  const hasOverridePermission = hasPermission(user, "OVERRIDE_STOCK");
+  if (!hasOverridePermission) return false;
+  if (role === "CUSTOM") return hasAuthorizationContract;
   if (role === "ADMIN") return configuration.adminStockOverrideAllowed !== false;
   if (role === "MANAGER") return configuration.managerStockOverrideAllowed !== false;
   if (role === "CASHIER") return configuration.cashierStockOverrideAllowed === true;
   return false;
 };
 
-const canRoleAddWarranty = (role, configuration = {}) => {
+const canRoleAddWarranty = (user, configuration = {}) => {
   if (configuration.warrantyEnabled === false) return false;
+  const role = user?.role;
   if (role === "SUPER_ADMIN") return true;
+
+  const hasAuthorizationContract = Array.isArray(user?.authorization?.effectivePermissionKeys);
+  const hasWarrantyPermission = hasPermission(user, "APPLY_WARRANTY");
+  if (!hasWarrantyPermission) return false;
+  if (role === "CUSTOM") return hasAuthorizationContract;
   if (role === "ADMIN") return configuration.adminWarrantyAllowed !== false;
   if (role === "MANAGER") return configuration.managerWarrantyAllowed !== false;
   if (role === "CASHIER") return configuration.cashierWarrantyAllowed === true;
@@ -415,8 +428,8 @@ const POS = () => {
   const stockOverrideCanProceed =
     shouldUseServerForCheckout &&
     configuration?.stockOverrideMode !== "BLOCK" &&
-    canRoleConfirmStockOverride(user?.role, configuration);
-  const canAddWarranty = canUseServer && canRoleAddWarranty(user?.role, configuration);
+    canRoleConfirmStockOverride(user, configuration);
+  const canAddWarranty = canUseServer && canRoleAddWarranty(user, configuration);
   const fallbackBranchId = Number(selectedBranchId) > 0 ? Number(selectedBranchId) : (user?.branchId || null);
   const effectiveBranchId = myShift?.branchId || fallbackBranchId;
   const effectiveBranch = branches.find((branch) => Number(branch.id) === Number(effectiveBranchId)) || null;

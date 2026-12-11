@@ -28,6 +28,17 @@ test("legacy role fallback remains available without an authorization contract",
   }, "RECORD_SALE_PAYMENTS"), true);
 });
 
+test("stock override and warranty UI checks use their own effective grants", () => {
+  assert.equal(hasPermission("CASHIER", "OVERRIDE_STOCK"), true);
+  assert.equal(hasPermission("CASHIER", "APPLY_WARRANTY"), true);
+  const cashier = {
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["sales.order.create", "sales.stock.override"] },
+  };
+  assert.equal(hasPermission(cashier, "OVERRIDE_STOCK"), true);
+  assert.equal(hasPermission(cashier, "APPLY_WARRANTY"), false);
+});
+
 test("customer note UI checks follow effective grants with a legacy role fallback", () => {
   assert.equal(hasPermission("CASHIER", "VIEW_CUSTOMER_NOTES"), true);
   assert.equal(hasPermission("CASHIER", "MANAGE_CUSTOMER_NOTES"), true);
