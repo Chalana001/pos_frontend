@@ -94,7 +94,7 @@ const HomeRedirect = () => {
   const { user, isOnline, hasOnlineSession, isOfflineSession } = useAuth();
   const canUseServer = isOnline && hasOnlineSession && !isOfflineSession;
 
-  if (!canUseServer || !hasPermission(user?.role, 'VIEW_DASHBOARD')) {
+  if (!canUseServer || !hasPermission(user, 'VIEW_DASHBOARD')) {
     return <Navigate to="/pos" replace />;
   }
 

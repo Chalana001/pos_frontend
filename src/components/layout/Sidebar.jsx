@@ -41,7 +41,6 @@ const Sidebar = ({ isOpen, setIsOpen, isDesktopCollapsed, setIsDesktopCollapsed 
   const { configuration } = useAppConfiguration();
   const { t } = useLanguage();
   const location = useLocation();
-  const role = user?.role;
   const canUseFeature = (feature) => hasPlanFeature(user?.planName, feature);
 
   // ✅ detect sub routes
@@ -421,7 +420,7 @@ return (
               item.type !== "dropdown-warranties" &&
               item.type !== "dropdown-configuration"
             ) {
-              if (!hasPermission(role, item.permission)) return null;
+              if (!hasPermission(user, item.permission)) return null;
               // Note: modules the shop has NOT bought are deliberately still listed,
               // hiding them means nobody ever discovers the feature, and this nav is the
               // only place they would. They render locked and open an explanation.
@@ -435,7 +434,7 @@ return (
             // Promotions Dropdown
             // =========================
             if (item.type === "dropdown-promotions") {
-              if (!hasPermission(role, "MANAGE_PROMOTIONS")) return null;
+              if (!hasPermission(user, "MANAGE_PROMOTIONS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -465,7 +464,7 @@ return (
                       >
                         {t("Campaigns")}
                       </NavLink>
-                      {hasPermission(role, "VIEW_PROMOTION_HISTORY") && (
+                      {hasPermission(user, "VIEW_PROMOTION_HISTORY") && (
                         <NavLink
                           to="/promotions/history"
                           className={({ isActive }) =>
@@ -477,7 +476,7 @@ return (
                           {t("Promotion History")}
                         </NavLink>
                       )}
-                      {hasPermission(role, "MANAGE_CUSTOMER_SEGMENTS") && (
+                      {hasPermission(user, "MANAGE_CUSTOMER_SEGMENTS") && (
                         <NavLink
                           to="/promotions/segments"
                           className={({ isActive }) =>
@@ -499,7 +498,7 @@ return (
             // 🟢 Sales Dropdown
             // =========================
             if (item.type === "dropdown-sales") {
-              const canSeeSalesMenu = hasPermission(role, "VIEW_SALES"); // Permission එක check කරන්න
+              const canSeeSalesMenu = hasPermission(user, "VIEW_SALES"); // Permission එක check කරන්න
 
               if (!canSeeSalesMenu) return null;
 
@@ -520,7 +519,7 @@ return (
 
                   {openSales && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(role, "VIEW_SALES") && (
+                      {hasPermission(user, "VIEW_SALES") && (
                         <NavLink
                           to="/sales"
                           end
@@ -533,7 +532,7 @@ return (
                           {t("Sales History")}
                         </NavLink>
                       )}
-                      {hasPermission(role, "ACCESS_POS") && (
+                      {hasPermission(user, "ACCESS_POS") && (
                         <NavLink
                           to="/offline-sales"
                           className={({ isActive }) =>
@@ -555,7 +554,7 @@ return (
             }
 
             if (item.type === "dropdown-reports") {
-              if (!hasPermission(role, "VIEW_REPORTS") || !canUseFeature("ADVANCED_REPORTS")) return null;
+              if (!hasPermission(user, "VIEW_REPORTS") || !canUseFeature("ADVANCED_REPORTS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -723,7 +722,7 @@ return (
             }
 
             if (item.type === "dropdown-warranties") {
-              if (!hasPermission(role, "VIEW_SALES")) return null;
+              if (!hasPermission(user, "VIEW_SALES")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -771,11 +770,11 @@ return (
 
             if (item.type === "dropdown-configuration") {
               const canSeeConfigurationMenu =
-                hasPermission(role, "MANAGE_APP_CONFIGURATION") ||
-                hasPermission(role, "MANAGE_BRANCHES") ||
-                hasPermission(role, "MANAGE_USERS") ||
-                hasPermission(role, "MANAGE_WARRANTY_SETTINGS") ||
-                hasPermission(role, "MANAGE_PAYMENT_METHODS");
+                hasPermission(user, "MANAGE_APP_CONFIGURATION") ||
+                hasPermission(user, "MANAGE_BRANCHES") ||
+                hasPermission(user, "MANAGE_USERS") ||
+                hasPermission(user, "MANAGE_WARRANTY_SETTINGS") ||
+                hasPermission(user, "MANAGE_PAYMENT_METHODS");
 
               if (!canSeeConfigurationMenu) return null;
 
@@ -796,7 +795,7 @@ return (
 
                   {openConfiguration && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                        {hasPermission(role, "MANAGE_APP_CONFIGURATION") && (
+                        {hasPermission(user, "MANAGE_APP_CONFIGURATION") && (
                           <NavLink
                             to="/app-configuration"
                             end
@@ -810,7 +809,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_BRANCHES") && (
+                      {hasPermission(user, "MANAGE_BRANCHES") && (
                         <NavLink
                           to="/branches"
                           className={({ isActive }) =>
@@ -823,7 +822,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_USERS") && canUseFeature("USER_MANAGEMENT") && (
+                      {hasPermission(user, "MANAGE_USERS") && canUseFeature("USER_MANAGEMENT") && (
                         <NavLink
                           to="/users"
                           className={({ isActive }) =>
@@ -836,7 +835,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_BRANCHES") && (
+                      {hasPermission(user, "MANAGE_BRANCHES") && (
                         <NavLink
                           to="/receipt-settings"
                           className={({ isActive }) =>
@@ -849,7 +848,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_PAYMENT_METHODS") && (
+                      {hasPermission(user, "MANAGE_PAYMENT_METHODS") && (
                         <NavLink
                           to="/settings/payment-methods"
                           className={({ isActive }) =>
@@ -862,7 +861,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_APP_CONFIGURATION") && canOpenPath("/settings/cash-denominations") && (
+                      {hasPermission(user, "MANAGE_APP_CONFIGURATION") && canOpenPath("/settings/cash-denominations") && (
                         <NavLink
                           to="/settings/cash-denominations"
                           className={({ isActive }) =>
@@ -875,7 +874,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_BRANCHES") &&
+                      {hasPermission(user, "MANAGE_BRANCHES") &&
                         canUseFeature("DINING_TABLES") &&
                         configuration.tableManagementEnabled && (
                           <NavLink
@@ -890,7 +889,7 @@ return (
                           </NavLink>
                         )}
 
-                      {hasPermission(role, "MANAGE_WARRANTY_SETTINGS") && (
+                      {hasPermission(user, "MANAGE_WARRANTY_SETTINGS") && (
                         <NavLink
                           to="/warranties/settings"
                           className={({ isActive }) =>
@@ -913,8 +912,8 @@ return (
             // =========================
             if (item.type === "dropdown-items") {
               const canSeeItemsMenu =
-                hasPermission(role, "VIEW_ITEMS") ||
-                hasPermission(role, "MANAGE_ITEMS");
+                hasPermission(user, "VIEW_ITEMS") ||
+                hasPermission(user, "MANAGE_ITEMS");
 
               if (!canSeeItemsMenu) return null;
 
@@ -936,7 +935,7 @@ return (
 
                   {openItems && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(role, "VIEW_ITEMS") && (
+                      {hasPermission(user, "VIEW_ITEMS") && (
                         <NavLink
                           to="/items"
                           end
@@ -951,7 +950,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_ITEMS") && canOpenPath("/items/categories") && (
+                      {hasPermission(user, "MANAGE_ITEMS") && canOpenPath("/items/categories") && (
                         <NavLink
                           to="/items/categories"
                           className={({ isActive }) =>
@@ -965,7 +964,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_ITEMS") && (
+                      {hasPermission(user, "MANAGE_ITEMS") && (
                         <NavLink
                           to="/items/new"
                           className={({ isActive }) =>
@@ -979,7 +978,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_ITEMS") && canUseFeature("BULK_ITEMS") && (
+                      {hasPermission(user, "MANAGE_ITEMS") && canUseFeature("BULK_ITEMS") && (
                         <NavLink
                           to="/items/bulk-add"
                           className={({ isActive }) =>
@@ -993,7 +992,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_ITEMS") && canUseFeature("BULK_ITEMS") && (
+                      {hasPermission(user, "MANAGE_ITEMS") && canUseFeature("BULK_ITEMS") && (
                         <NavLink
                           to="/items/import-excel"
                           className={({ isActive }) =>
@@ -1007,7 +1006,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "VIEW_ITEMS") && canUseFeature("BARCODE_PRINT") && (
+                      {hasPermission(user, "VIEW_ITEMS") && canUseFeature("BARCODE_PRINT") && (
                         <NavLink
                           to="/items/print-barcodes"
                           className={({ isActive }) =>
@@ -1036,7 +1035,7 @@ return (
             // ✅ Customers dropdown 
             // =========================
             if (item.type === "dropdown-customers") {
-              const canSeeCustomersMenu = hasPermission(role, "MANAGE_CUSTOMERS");
+              const canSeeCustomersMenu = hasPermission(user, "MANAGE_CUSTOMERS");
               if (!canSeeCustomersMenu) return null;
 
               return (
@@ -1057,7 +1056,7 @@ return (
 
                   {openCustomers && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(role, "MANAGE_CUSTOMERS") && (
+                      {hasPermission(user, "MANAGE_CUSTOMERS") && (
                         <NavLink
                           to="/customers"
                           end
@@ -1072,7 +1071,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "MANAGE_CUSTOMERS") && (
+                      {hasPermission(user, "MANAGE_CUSTOMERS") && (
                         <NavLink
                           to="/customers/new"
                           className={({ isActive }) =>
@@ -1109,8 +1108,8 @@ return (
             if (item.type === "dropdown-suppliers") {
               if (!canUseFeature("PURCHASES")) return null;
               const canSeeSuppliersMenu =
-                hasPermission(role, "VIEW_PURCHASES") ||
-                hasPermission(role, "NEW_PURCHASE");
+                hasPermission(user, "VIEW_PURCHASES") ||
+                hasPermission(user, "NEW_PURCHASE");
 
               if (!canSeeSuppliersMenu) return null;
 
@@ -1132,7 +1131,7 @@ return (
 
                   {openSuppliers && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(role, "VIEW_PURCHASES") && (
+                      {hasPermission(user, "VIEW_PURCHASES") && (
                         <NavLink
                           to="/suppliers"
                           end
@@ -1147,7 +1146,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "NEW_PURCHASE") && (
+                      {hasPermission(user, "NEW_PURCHASE") && (
                         <NavLink
                           to="/suppliers/new"
                           className={({ isActive }) =>
@@ -1173,7 +1172,7 @@ return (
             }
 
             if (item.type === "dropdown-shifts") {
-              if (!hasPermission(role, "MANAGE_SHIFTS")) return null;
+              if (!hasPermission(user, "MANAGE_SHIFTS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -1192,7 +1191,7 @@ return (
 
                   {openShifts && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(role, "MANAGE_SHIFTS") && (<NavLink
+                      {hasPermission(user, "MANAGE_SHIFTS") && (<NavLink
                         to="/shifts"
                         end
                         className={({ isActive }) =>
@@ -1203,7 +1202,7 @@ return (
                       >
                         {t("Active Shift")}
                       </NavLink>)}
-                      {hasPermission(role, "MANAGE_SHIFTS_HISTORY") && canUseFeature("SHIFT_HISTORY") && (<NavLink
+                      {hasPermission(user, "MANAGE_SHIFTS_HISTORY") && canUseFeature("SHIFT_HISTORY") && (<NavLink
                         to="/shifts/history"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -1223,7 +1222,7 @@ return (
             // ✅ Stock dropdown
             // =========================
             if (item.type === "dropdown-expenses") {
-              if (!hasPermission(role, "RECORD_EXPENSES") || !canUseFeature("FINANCIALS")) return null;
+              if (!hasPermission(user, "RECORD_EXPENSES") || !canUseFeature("FINANCIALS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -1270,7 +1269,7 @@ return (
             }
 
             if (item.type === "dropdown-cashdrops") {
-              if (!hasPermission(role, "RECORD_EXPENSES") || !canUseFeature("FINANCIALS")) return null;
+              if (!hasPermission(user, "RECORD_EXPENSES") || !canUseFeature("FINANCIALS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -1300,7 +1299,7 @@ return (
                       >
                         {t("Drop List")}
                       </NavLink>
-                      {hasPermission(role, "MANAGE_BANK_ACCOUNTS") && (
+                      {hasPermission(user, "MANAGE_BANK_ACCOUNTS") && (
                         <NavLink
                           to="/cash-drops/bank-accounts"
                           className={({ isActive }) =>
@@ -1321,9 +1320,9 @@ return (
             if (item.type === "dropdown-stock") {
               if (!canUseFeature("STOCK_LEVELS")) return null;
               const canSeeStockMenu =
-                hasPermission(role, "VIEW_STOCK") ||
-                hasPermission(role, "ADJUST_STOCK") ||
-                hasPermission(role, "TRANSFER_STOCK");
+                hasPermission(user, "VIEW_STOCK") ||
+                hasPermission(user, "ADJUST_STOCK") ||
+                hasPermission(user, "TRANSFER_STOCK");
 
               if (!canSeeStockMenu) return null;
 
@@ -1345,7 +1344,7 @@ return (
 
                   {openStock && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(role, "VIEW_STOCK") && (
+                      {hasPermission(user, "VIEW_STOCK") && (
                         <NavLink
                           to="/stock"
                           end
@@ -1360,7 +1359,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "ADJUST_STOCK") && (
+                      {hasPermission(user, "ADJUST_STOCK") && (
                         <NavLink
                           to="/stock/adjustments"
                           className={({ isActive }) =>
@@ -1374,7 +1373,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "ADJUST_STOCK") && (
+                      {hasPermission(user, "ADJUST_STOCK") && (
                         <NavLink
                           to="/stock/processing"
                           className={({ isActive }) =>
@@ -1388,7 +1387,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "TRANSFER_STOCK") && canUseFeature("STOCK_TRANSFERS") && (
+                      {hasPermission(user, "TRANSFER_STOCK") && canUseFeature("STOCK_TRANSFERS") && (
                         <NavLink
                           to="/stock/transfers"
                           className={({ isActive }) =>
@@ -1413,8 +1412,8 @@ return (
             if (item.type === "dropdown-purchase") {
               if (!canUseFeature("PURCHASES")) return null;
               const canSeePurchaseMenu =
-                hasPermission(role, "VIEW_PURCHASES") ||
-                hasPermission(role, "NEW_PURCHASE");
+                hasPermission(user, "VIEW_PURCHASES") ||
+                hasPermission(user, "NEW_PURCHASE");
 
               if (!canSeePurchaseMenu) return null;
 
@@ -1436,7 +1435,7 @@ return (
 
                   {openPurchase && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(role, "VIEW_PURCHASES") && (
+                      {hasPermission(user, "VIEW_PURCHASES") && (
                         <NavLink
                           to="/purchases"
                           end
@@ -1451,7 +1450,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "NEW_PURCHASE") && (
+                      {hasPermission(user, "NEW_PURCHASE") && (
                         <NavLink
                           to="/purchases/new"
                           className={({ isActive }) =>
@@ -1465,7 +1464,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(role, "NEW_PURCHASE") && (
+                      {hasPermission(user, "NEW_PURCHASE") && (
                         <NavLink
                           to="/purchases/import-excel"
                           className={({ isActive }) =>
@@ -1530,7 +1529,7 @@ return (
           >
             {menuItems.map((item) => {
               const Icon = item.icon;
-              if (!hasPermission(role, item.permission)) return null;
+              if (!hasPermission(user, item.permission)) return null;
               if (item.path === "/users" && !canUseFeature("USER_MANAGEMENT")) return null;
               const label = t(item.name);
               const groupKey = item.type?.startsWith("dropdown-")

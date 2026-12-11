@@ -26,6 +26,18 @@ import { clearSupportSession, consumeSupportSessionFromUrl } from "../utils/supp
 
 const AuthContext = createContext(null);
 
+const mapOnlineUser = (userData, baseUser = {}) => ({
+  ...baseUser,
+  id: userData.userId ?? userData.id ?? baseUser.id,
+  userId: userData.userId ?? userData.id ?? baseUser.userId,
+  username: userData.username ?? baseUser.username,
+  role: userData.role ?? baseUser.role,
+  branchId: userData.branchId ?? baseUser.branchId ?? null,
+  shopName: userData.shopName ?? baseUser.shopName ?? null,
+  hasOfflinePin: userData.hasOfflinePin ?? baseUser.hasOfflinePin ?? false,
+  authorization: userData.authorization ?? null,
+});
+
 export const AuthProvider = ({ children }) => {
   const isOnline = useNetworkStatus();
   const [user, setUserState] = useState(null);
@@ -128,18 +140,11 @@ export const AuthProvider = ({ children }) => {
         clearOfflineSession();
         try {
           const me = await authAPI.getCurrentUser();
-          const supportUser = {
-            id: me.data.userId,
-            userId: me.data.userId,
-            username: me.data.username,
-            role: me.data.role,
-            branchId: me.data.branchId,
-            shopName: me.data.shopName,
-            hasOfflinePin: me.data.hasOfflinePin,
+          const supportUser = mapOnlineUser(me.data, {
             planName: null,
             subscriptionValidUntil: null,
             planBillingCycle: null,
-          };
+          });
           setUser(supportUser);
           setUserState(supportUser);
           setAuthMode("online");
@@ -166,7 +171,20 @@ export const AuthProvider = ({ children }) => {
         if (currentUser && token) {
           setAuthMode("online");
           setUserState(currentUser);
-          await fetchAndStoreSubscription(currentUser);
+          try {
+            const response = await authAPI.getCurrentUser();
+            const onlineUser = mapOnlineUser(response.data, currentUser);
+            setUser(onlineUser);
+            setUserState(onlineUser);
+            await fetchAndStoreSubscription(onlineUser);
+          } catch (error) {
+            if (error?.response?.status === 401) {
+              setUserState(null);
+              setAuthMode(null);
+            } else {
+              await fetchAndStoreSubscription(currentUser);
+            }
+          }
         } else if (offlineSessionUser) {
           if (offlineSessionUser.planName === "FREE" || offlineSessionUser.planName === "MONTHLY_DEMO") {
             await clearFreeLocalSalesIfNewDay();
@@ -238,20 +256,12 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (credentials) => {
     const response = await authAPI.login(credentials);
-    const { userId, token, username, role, branchId, shopName, hasOfflinePin } = response.data;
-
-    const userData = {
-      id: userId,
-      userId,
-      username,
-      role,
-      branchId,
-      shopName,
-      hasOfflinePin,
+    const { token } = response.data;
+    const userData = mapOnlineUser(response.data, {
       planName: null,
       subscriptionValidUntil: null,
       planBillingCycle: null,
-    };
+    });
 
     setToken(token);
     setUser(userData);
@@ -296,6 +306,7 @@ export const AuthProvider = ({ children }) => {
       branchId: cachedUser.branchId,
       shopName: cachedUser.shopName,
       hasOfflinePin: true,
+      authorization: cachedUser.authorization ?? null,
       planName: cachedUser.planName ?? null,
       subscriptionValidUntil: cachedUser.subscriptionValidUntil ?? null,
       planBillingCycle: cachedUser.planBillingCycle ?? null,
@@ -349,10 +360,21 @@ export const AuthProvider = ({ children }) => {
     setAuthMode(null);
   };
 
+  const refreshCurrentUser = useCallback(async () => {
+    if (!getToken()) return null;
+    const response = await authAPI.getCurrentUser();
+    const updatedUser = mapOnlineUser(response.data, getUser() || user || {});
+    setUser(updatedUser);
+    setUserState(updatedUser);
+    await syncCachedUser(updatedUser);
+    return updatedUser;
+  }, [syncCachedUser, user]);
+
   const value = useMemo(() => ({
     user,
     login,
     logout,
+    refreshCurrentUser,
     unlockOffline,
     saveOfflinePin,
     isAuthenticated: !!user && (authMode === "offline" || !!getToken()),
@@ -364,7 +386,7 @@ export const AuthProvider = ({ children }) => {
     offlineCandidate,
     offlineCandidates,
     canUnlockOffline: offlineCandidates.length > 0,
-  }), [authMode, isOnline, loading, offlineCandidate, offlineCandidates, planLoading, user]);
+  }), [authMode, isOnline, loading, offlineCandidate, offlineCandidates, planLoading, refreshCurrentUser, user]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

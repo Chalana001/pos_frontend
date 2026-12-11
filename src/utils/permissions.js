@@ -75,10 +75,66 @@ export const PERMISSIONS = {
   MANAGE_PAYMENT_METHODS: [ROLES.MANAGER, ROLES.ADMIN],
 };
 
-export const hasPermission = (userRole, permission) => {
-  return PERMISSIONS[permission]?.includes(userRole) || false;
+const BACKEND_PERMISSION_KEY = {
+  VIEW_DASHBOARD: 'dashboard.read',
+  VIEW_REPORTS: 'reports.view',
+  ACCESS_POS: 'sales.order.create',
+  VIEW_SALES: 'sales.order.read',
+  CANCEL_ORDERS: 'sales.order.cancel',
+  PROCESS_RETURNS: 'sales.return.process',
+  MANAGE_WARRANTY_SETTINGS: 'warranties.templates.manage',
+  MANAGE_PROMOTIONS: 'promotions.manage',
+  VIEW_PROMOTION_HISTORY: 'promotions.read',
+  APPROVE_PROMOTIONS: 'promotions.approve',
+  MANAGE_PROMOTION_SETTINGS: 'promotions.settings.manage',
+  MANAGE_PROMOTION_CODES: 'promotions.codes.manage',
+  VIEW_PROMOTION_ANALYTICS: 'promotions.read',
+  OVERRIDE_PROMOTION_DISCOUNT: 'promotions.manage',
+  MANAGE_CUSTOMER_SEGMENTS: 'customers.segments.manage',
+  VIEW_LOYALTY: 'loyalty.read',
+  MANAGE_LOYALTY: 'loyalty.adjust',
+  MANAGE_LOYALTY_SETTINGS: 'loyalty.settings.manage',
+  MANAGE_CUSTOMERS: 'customers.read',
+  VIEW_ITEMS: 'catalog.items.read',
+  MANAGE_ITEMS: 'catalog.items.manage',
+  VIEW_STOCK: 'inventory.stock.read',
+  ADJUST_STOCK: 'inventory.stock.adjust',
+  TRANSFER_STOCK: 'inventory.transfer',
+  VIEW_PURCHASES: 'purchasing.purchase.read',
+  NEW_PURCHASE: 'purchasing.purchase.manage',
+  AMEND_PURCHASE: 'purchasing.purchase.manage',
+  PROCESS_PURCHASE_RETURNS: 'purchasing.returns.manage',
+  MANAGE_SUPPLIERS: 'purchasing.suppliers.manage',
+  MANAGE_SHIFTS: 'operations.shifts.self',
+  MANAGE_SHIFTS_HISTORY: 'operations.shifts.read',
+  RECORD_EXPENSES: 'finance.expenses.record',
+  MANAGE_BANK_ACCOUNTS: 'finance.bank-accounts.manage',
+  MANAGE_APP_CONFIGURATION: 'settings.app.manage',
+  MANAGE_BRANCHES: 'branches.manage',
+  MANAGE_USERS: 'users.read',
+  MANAGE_PAYMENT_METHODS: 'settings.payment-methods.manage',
 };
 
-export const canAccessAllBranches = (userRole) => {
-  return userRole === ROLES.ADMIN;  // 🔴 ADMIN එකමයි (MANAGER එක කෙලින් කළා)
+export const hasPermission = (userOrRole, permission) => {
+  const authorization = userOrRole && typeof userOrRole === 'object'
+    ? userOrRole.authorization
+    : null;
+  const effectiveKeys = authorization?.effectivePermissionKeys;
+  if (Array.isArray(effectiveKeys)) {
+    const key = BACKEND_PERMISSION_KEY[permission] || permission;
+    return effectiveKeys.includes(key);
+  }
+
+  const role = typeof userOrRole === 'string' ? userOrRole : userOrRole?.role;
+  return PERMISSIONS[permission]?.includes(role) || false;
+};
+
+export const canAccessAllBranches = (userOrRole) => {
+  const scope = userOrRole && typeof userOrRole === 'object'
+    ? userOrRole.authorization?.branchScope
+    : null;
+  if (scope) return scope.mode === 'ALL';
+
+  const role = typeof userOrRole === 'string' ? userOrRole : userOrRole?.role;
+  return role === ROLES.ADMIN;
 };

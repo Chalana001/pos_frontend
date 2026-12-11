@@ -23,14 +23,14 @@ const ProtectedRoute = ({ children, permission, feature, requiresOnline = false,
   // they just got blocked on.
   const fallbackPath = useMemo(() => {
     const candidates = [
-      hasPermission(user?.role, 'ACCESS_POS') ? '/pos' : null,
-      hasPermission(user?.role, 'VIEW_DASHBOARD') ? '/dashboard' : null,
-      hasPermission(user?.role, 'VIEW_SALES') ? '/sales' : null,
-      hasPermission(user?.role, 'VIEW_ITEMS') ? '/items' : null,
+      hasPermission(user, 'ACCESS_POS') ? '/pos' : null,
+      hasPermission(user, 'VIEW_DASHBOARD') ? '/dashboard' : null,
+      hasPermission(user, 'VIEW_SALES') ? '/sales' : null,
+      hasPermission(user, 'VIEW_ITEMS') ? '/items' : null,
     ].filter(Boolean);
     // Items is a core module and can never be switched off, so this always resolves.
     return candidates.find((path) => canOpenPath(path)) ?? '/items';
-  }, [user?.role]);
+  }, [user]);
 
   // The spinner belongs to the FIRST load only.
   //
@@ -73,7 +73,7 @@ const ProtectedRoute = ({ children, permission, feature, requiresOnline = false,
   // waiting or retrying will open them. The till is the only thing that works, so that is
   // where it goes.
   if (requiresOnline && !hasOnlineSession) {
-    if (hasPermission(user?.role, 'ACCESS_POS')) {
+    if (hasPermission(user, 'ACCESS_POS')) {
       // Deliberately not `replace`: leaving the entry in history means Back is a way out of
       // an unwanted bounce, rather than a dead key.
       return <Navigate to="/pos" />;
@@ -89,7 +89,7 @@ const ProtectedRoute = ({ children, permission, feature, requiresOnline = false,
     );
   }
 
-  if (permission && !hasPermission(user.role, permission)) {
+  if (permission && !hasPermission(user, permission)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
