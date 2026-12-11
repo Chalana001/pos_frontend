@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { shiftsAPI } from "../api/shifts.api";
 import { useAuth } from "./AuthContext";
 import { useBranch } from "./BranchContext";
+import { hasPermission } from "../utils/permissions";
 
 const ShiftContext = createContext(null);
 
@@ -12,10 +13,7 @@ export const ShiftProvider = ({ children }) => {
   const [activeShift, setActiveShift] = useState(null);
   const [loadingShift, setLoadingShift] = useState(true);
 
-  const isAdmin = useMemo(
-    () => user?.role === "ADMIN" || user?.role === "MANAGER",
-    [user?.role]
-  );
+  const canManageBranchShifts = hasPermission(user, "MANAGE_BRANCH_SHIFTS");
 
   const refreshShift = useCallback(async () => {
     // 🔴 1. වෙනස: User සහ Role එක එනකම් අනිවාර්යයෙන්ම ඉන්නවා. 
@@ -34,8 +32,8 @@ export const ShiftProvider = ({ children }) => {
     try {
       setLoadingShift(true);
 
-      // ✅ ADMIN/MANAGER: selected branch shift
-      if (isAdmin) {
+      // Branch managers: selected branch shift
+      if (canManageBranchShifts) {
         if (selectedBranchId === null || selectedBranchId === undefined || selectedBranchId === 0) {
           setActiveShift(null);
           return;
@@ -56,7 +54,7 @@ export const ShiftProvider = ({ children }) => {
     } finally {
       setLoadingShift(false);
     }
-  }, [hasOnlineSession, isAdmin, isOnline, selectedBranchId, user]);
+  }, [hasOnlineSession, canManageBranchShifts, isOnline, selectedBranchId, user]);
 
   useEffect(() => {
     refreshShift();

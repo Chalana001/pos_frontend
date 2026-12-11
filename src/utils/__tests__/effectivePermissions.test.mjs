@@ -30,6 +30,15 @@ test("customer note UI checks follow effective grants with a legacy role fallbac
     role: "CASHIER",
     authorization: { effectivePermissionKeys: ["customers.notes.read"] },
   }, "MANAGE_CUSTOMER_NOTES"), false);
+  assert.equal(hasPermission("MANAGER", "MANAGE_BRANCH_SHIFTS"), true);
+  assert.equal(hasPermission({
+    role: "MANAGER",
+    authorization: { effectivePermissionKeys: ["operations.shifts.read"] },
+  }, "MANAGE_BRANCH_SHIFTS"), false);
+  assert.equal(hasPermission({
+    role: "MANAGER",
+    authorization: { effectivePermissionKeys: ["operations.shifts.manage"] },
+  }, "MANAGE_SHIFTS"), true);
 });
 
 test("all-branch access comes from the server scope when present", () => {

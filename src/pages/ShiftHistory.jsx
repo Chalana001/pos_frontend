@@ -5,6 +5,7 @@ import { shiftsAPI } from "../api/shifts.api";
 import { usersAPI } from "../api/users.api";
 import { useAuth } from "../context/AuthContext";
 import { useBranch } from "../context/BranchContext"; 
+import { hasPermission } from "../utils/permissions";
 import { formatCurrency, formatDateTime } from "../utils/formatters";
 import Card from "../components/common/Card";
 import Button from "../components/common/Button";
@@ -17,7 +18,7 @@ const ShiftHistory = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { selectedBranchId } = useBranch();
-  const isAdmin = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const canViewShiftHistory = hasPermission(user, "MANAGE_SHIFTS_HISTORY");
 
   const [shifts, setShifts] = useState([]);
   const [cashierOptions, setCashierOptions] = useState([{ value: "", label: "All Cashiers" }]);
@@ -31,7 +32,7 @@ const ShiftHistory = () => {
   const [filters, setFilters] = useState({
     startDate: "",
     endDate: "",
-    cashierId: !isAdmin ? user?.id : "", 
+    cashierId: !canViewShiftHistory ? user?.id : "",
     status: "",
   });
 
@@ -74,7 +75,7 @@ const ShiftHistory = () => {
 
   useEffect(() => {
     const loadCashiers = async () => {
-      if (!isAdmin) {
+      if (!canViewShiftHistory) {
         return;
       }
 
@@ -99,7 +100,7 @@ const ShiftHistory = () => {
 
     loadCashiers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin, selectedBranchId, user?.branchId]);
+  }, [canViewShiftHistory, selectedBranchId, user?.branchId]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -124,7 +125,7 @@ const ShiftHistory = () => {
         <div>
           <h1 className="text-3xl font-bold text-slate-800">Shifts Audit Log</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Viewing records for {isAdmin ? "selected branch" : "your account"}
+            Viewing records for {canViewShiftHistory ? "selected branch" : "your account"}
           </p>
         </div>
         <Button onClick={fetchShifts} variant="secondary" className="w-fit">
@@ -156,7 +157,7 @@ const ShiftHistory = () => {
             />
           </div>
 
-          {isAdmin && (
+          {canViewShiftHistory && (
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-500 flex items-center gap-1 uppercase">
                 <User size={14} /> Cashier

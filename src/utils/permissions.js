@@ -65,6 +65,7 @@ export const PERMISSIONS = {
   // --- Shifts ---
   MANAGE_SHIFTS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   MANAGE_SHIFTS_HISTORY: [ROLES.MANAGER, ROLES.ADMIN],
+  MANAGE_BRANCH_SHIFTS: [ROLES.MANAGER, ROLES.ADMIN],
   
   // --- Expenses & Cash Drops ---
   RECORD_EXPENSES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
@@ -109,8 +110,9 @@ const BACKEND_PERMISSION_KEY = {
   AMEND_PURCHASE: 'purchasing.purchase.manage',
   PROCESS_PURCHASE_RETURNS: 'purchasing.returns.manage',
   MANAGE_SUPPLIERS: 'purchasing.suppliers.manage',
-  MANAGE_SHIFTS: 'operations.shifts.self',
+  MANAGE_SHIFTS: ['operations.shifts.self', 'operations.shifts.manage'],
   MANAGE_SHIFTS_HISTORY: 'operations.shifts.read',
+  MANAGE_BRANCH_SHIFTS: 'operations.shifts.manage',
   RECORD_EXPENSES: 'finance.expenses.record',
   MANAGE_BANK_ACCOUNTS: 'finance.bank-accounts.manage',
   MANAGE_APP_CONFIGURATION: 'settings.app.manage',
@@ -125,8 +127,8 @@ export const hasPermission = (userOrRole, permission) => {
     : null;
   const effectiveKeys = authorization?.effectivePermissionKeys;
   if (Array.isArray(effectiveKeys)) {
-    const key = BACKEND_PERMISSION_KEY[permission] || permission;
-    return effectiveKeys.includes(key);
+    const keys = BACKEND_PERMISSION_KEY[permission] || permission;
+    return (Array.isArray(keys) ? keys : [keys]).some((key) => effectiveKeys.includes(key));
   }
 
   const role = typeof userOrRole === 'string' ? userOrRole : userOrRole?.role;

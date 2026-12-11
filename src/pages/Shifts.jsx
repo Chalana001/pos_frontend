@@ -5,6 +5,7 @@ import { shiftsAPI } from "../api/shifts.api";
 import { useAuth } from "../context/AuthContext";
 import { useBranch } from "../context/BranchContext";
 import { useShift } from "../context/ShiftContext";
+import { hasPermission } from "../utils/permissions";
 import { formatCurrency, formatDateTime } from "../utils/formatters";
 import { calculateExpectedCash, nonCashTotals } from "../utils/shiftCash";
 import Card from "../components/common/Card";
@@ -18,10 +19,7 @@ const Shifts = () => {
   const { selectedBranchId } = useBranch();
   const { activeShift, loadingShift, refreshShift } = useShift();
 
-  const isAdmin = useMemo(
-    () => user?.role === "ADMIN" || user?.role === "MANAGER",
-    [user?.role]
-  );
+  const canManageBranchShifts = hasPermission(user, "MANAGE_BRANCH_SHIFTS");
 
   useEffect(() => {
     refreshShift?.();
@@ -35,7 +33,7 @@ const Shifts = () => {
   const [openingNote, setOpeningNote] = useState("");
 
   const handleOpenClick = async () => {
-    if (isAdmin) {
+    if (canManageBranchShifts) {
       if (!selectedBranchId) {
         toast.error("Please select a branch first");
         return;
@@ -61,7 +59,7 @@ const Shifts = () => {
         note: openingNote.trim(),
       };
 
-      if (isAdmin) {
+      if (canManageBranchShifts) {
         if (!selectedBranchId) return toast.error("Please select a branch");
         await shiftsAPI.openByBranch(selectedBranchId, payload);
       } else {
@@ -79,10 +77,9 @@ const Shifts = () => {
   };
 
   const handleCloseShift = async (shiftId, payload) => {
-    // The dialog supplies the payload; the authorization split (cashier closes
-    // their own shift vs admin closes by id) stays here, where it has always
-    // lived, so no existing rule changes.
-    if (isAdmin) {
+    // The dialog supplies the payload; the authorization split (self shift vs
+    // branch-managed shift) stays here so the backend receives the matching route.
+    if (canManageBranchShifts) {
       await shiftsAPI.closeById(shiftId, payload);
     } else {
       await shiftsAPI.closeMine(payload);
@@ -121,7 +118,7 @@ const Shifts = () => {
             <Clock size={64} className="mx-auto text-slate-600 mb-4" />
             <h3 className="text-xl font-semibold text-slate-800 mb-2">No Active Shift</h3>
             <p className="text-slate-600 mb-6">
-              {isAdmin ? "Select branch and open a shift" : "Open a shift to start accepting orders"}
+              {canManageBranchShifts ? "Select branch and open a shift" : "Open a shift to start accepting orders"}
             </p>
           </div>
         </Card>
@@ -135,7 +132,7 @@ const Shifts = () => {
             >
               
               {/* ✅ 🔴 වෙනස් කරපු Cashier & Branch Info කෑල්ල */}
-              {isAdmin && (
+              {canManageBranchShifts && (
                 <div className="flex flex-wrap items-center gap-3 mb-4">
                   {/* Cashier Name (ID එක වෙනුවට නම පෙන්නනවා) */}
                   <div className="flex items-center gap-2 bg-accent-soft px-3 py-2 rounded-lg w-fit border border-slate-200">
@@ -264,7 +261,7 @@ const Shifts = () => {
           setShowCloseModal(false);
           setSelectedShiftToClose(null);
         }}
-        shift={isAdmin ? selectedShiftToClose : activeShift}
+        shift={canManageBranchShifts ? selectedShiftToClose : activeShift}
         closeShift={handleCloseShift}
         onClosed={handleShiftClosed}
       />

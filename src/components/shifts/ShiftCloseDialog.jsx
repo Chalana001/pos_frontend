@@ -103,9 +103,8 @@ const ShiftCloseDialog = ({
   onClosed,
   closeShift,
 }) => {
-  // closeShift(shiftId, payload) is supplied by the page so the existing
-  // authorization rules (cashier closes own vs admin closes by id) stay where
-  // they have always lived.
+  // closeShift(shiftId, payload) is supplied by the page so self-shift and
+  // branch-shift authorization continues to use the matching backend route.
   const [summary, setSummary] = useState(null);
   const [summaryError, setSummaryError] = useState(false);
   const [summaryLoading, setSummaryLoading] = useState(true);
