@@ -28,6 +28,19 @@ test("legacy role fallback remains available without an authorization contract",
   }, "RECORD_SALE_PAYMENTS"), true);
 });
 
+test("sales return reads and processing use separate effective grants", () => {
+  assert.equal(hasPermission("CASHIER", "VIEW_RETURNS"), true);
+  assert.equal(hasPermission("CASHIER", "PROCESS_RETURNS"), false);
+  assert.equal(hasPermission({
+    role: "MANAGER",
+    authorization: { effectivePermissionKeys: ["sales.return.read"] },
+  }, "VIEW_RETURNS"), true);
+  assert.equal(hasPermission({
+    role: "MANAGER",
+    authorization: { effectivePermissionKeys: ["sales.return.read"] },
+  }, "PROCESS_RETURNS"), false);
+});
+
 test("stock override and warranty UI checks use their own effective grants", () => {
   assert.equal(hasPermission("CASHIER", "OVERRIDE_STOCK"), true);
   assert.equal(hasPermission("CASHIER", "APPLY_WARRANTY"), true);

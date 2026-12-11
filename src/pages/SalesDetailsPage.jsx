@@ -80,10 +80,14 @@ const SalesDetailsPage = () => {
       const res = await salesAPI.getById(id);
       setSale(res.data);
 
-      // Load returns in parallel
-      returnsAPI.listByInvoice(res.data.invoiceNo)
-        .then((r) => setExistingReturns(r.data || []))
-        .catch(() => setExistingReturns([]));
+      // Load returns in parallel when the user's grant allows it.
+      if (hasPermission(user, "VIEW_RETURNS") || hasPermission(user, "PROCESS_RETURNS")) {
+        returnsAPI.listByInvoice(res.data.invoiceNo)
+          .then((r) => setExistingReturns(r.data || []))
+          .catch(() => setExistingReturns([]));
+      } else {
+        setExistingReturns([]);
+      }
 
       if (res.data?.branchId) {
         try {
@@ -336,7 +340,7 @@ const SalesDetailsPage = () => {
     hasPlanFeature(user?.planName, "ORDER_CANCEL");
   const canProcessReturn =
     !isCanceled &&
-    hasPermission(user?.role, "PROCESS_RETURNS") &&
+    hasPermission(user, "PROCESS_RETURNS") &&
     hasPlanFeature(user?.planName, "ORDER_RETURNS");
   const saleDue = Number(sale.dueAmount || 0);
   const canPaySale = !isCanceled && sale.customerId && saleDue > 0
