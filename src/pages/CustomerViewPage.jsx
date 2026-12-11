@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { useAuth } from "../context/AuthContext";
 import { customersAPI } from "../api/customers.api";
 import usePaymentMethods from "../hooks/usePaymentMethods";
 import Button from "../components/common/Button";
@@ -12,6 +13,7 @@ import CustomerNotesTab from "../components/customers/CustomerNotesTab";
 import CustomerLoyaltyPanel from "../components/customers/CustomerLoyaltyPanel";
 import CustomerOrdersTab from "../components/customers/CustomerOrdersTab";
 import { formatCurrency, formatDate } from "../utils/formatters";
+import { hasPermission } from "../utils/permissions";
 
 const FALLBACK_PAYMENT_OPTIONS = [
   { value: "CASH", label: "Cash" },
@@ -23,6 +25,9 @@ const FALLBACK_PAYMENT_OPTIONS = [
 const CustomerViewPage = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { user } = useAuth();
+  const canManageNotes = hasPermission(user, "MANAGE_CUSTOMER_NOTES");
+  const canViewNotes = canManageNotes || hasPermission(user, "VIEW_CUSTOMER_NOTES");
 
   // Customer due payments settle a balance, so deferred (credit) methods are
   // excluded here, mirroring the backend's settlement rule.
@@ -69,6 +74,10 @@ const CustomerViewPage = () => {
     setTab(nextTab);
     setOpenedTabs((prev) => ({ ...prev, [nextTab]: true }));
   };
+
+  useEffect(() => {
+    if (!canViewNotes && tab === "notes") setTab("orders");
+  }, [canViewNotes, tab]);
 
   const refreshCustomer = async () => {
     const res = await customersAPI.getById(id);
@@ -224,15 +233,17 @@ const CustomerViewPage = () => {
                 Orders
               </button>
 
-              <button
-                onClick={() => onTabChange("notes")}
-                className={`profile-tab-chip rounded-lg px-4 py-2 text-sm font-medium ${
-                  tab === "notes" ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"
-                }`}
-                style={{ animationDelay: "160ms" }}
-              >
-                Notes
-              </button>
+              {canViewNotes && (
+                <button
+                  onClick={() => onTabChange("notes")}
+                  className={`profile-tab-chip rounded-lg px-4 py-2 text-sm font-medium ${
+                    tab === "notes" ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                  style={{ animationDelay: "160ms" }}
+                >
+                  Notes
+                </button>
+              )}
 
               <button
                 onClick={() => onTabChange("loyalty")}
@@ -257,10 +268,14 @@ const CustomerViewPage = () => {
               ) : (
                 <div className="text-sm text-slate-500">Open points tab to load data.</div>
               )
-            ) : openedTabs.notes ? (
-              <CustomerNotesTab customerId={id} />
+            ) : tab === "notes" && canViewNotes ? (
+              openedTabs.notes ? (
+                <CustomerNotesTab customerId={id} canManageNotes={canManageNotes} />
+              ) : (
+                <div className="text-sm text-slate-500">Open notes tab to load data.</div>
+              )
             ) : (
-              <div className="text-sm text-slate-500">Open notes tab to load data.</div>
+              <div className="text-sm text-slate-500">Open orders tab to load data.</div>
             )}
           </div>
         )}

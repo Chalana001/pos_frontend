@@ -35,6 +35,8 @@ export const PERMISSIONS = {
   
   // --- Customers ---
   MANAGE_CUSTOMERS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  VIEW_CUSTOMER_NOTES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  MANAGE_CUSTOMER_NOTES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   
   // --- Items ---
   VIEW_ITEMS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
@@ -95,6 +97,8 @@ const BACKEND_PERMISSION_KEY = {
   MANAGE_LOYALTY: 'loyalty.adjust',
   MANAGE_LOYALTY_SETTINGS: 'loyalty.settings.manage',
   MANAGE_CUSTOMERS: 'customers.read',
+  VIEW_CUSTOMER_NOTES: 'customers.notes.read',
+  MANAGE_CUSTOMER_NOTES: 'customers.notes.manage',
   VIEW_ITEMS: 'catalog.items.read',
   MANAGE_ITEMS: 'catalog.items.manage',
   VIEW_STOCK: 'inventory.stock.read',

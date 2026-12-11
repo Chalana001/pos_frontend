@@ -19,6 +19,19 @@ test("legacy role fallback remains available without an authorization contract",
   assert.equal(hasPermission("CASHIER", "CANCEL_ORDERS"), false);
 });
 
+test("customer note UI checks follow effective grants with a legacy role fallback", () => {
+  assert.equal(hasPermission("CASHIER", "VIEW_CUSTOMER_NOTES"), true);
+  assert.equal(hasPermission("CASHIER", "MANAGE_CUSTOMER_NOTES"), true);
+  assert.equal(hasPermission({
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["customers.notes.read"] },
+  }, "VIEW_CUSTOMER_NOTES"), true);
+  assert.equal(hasPermission({
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["customers.notes.read"] },
+  }, "MANAGE_CUSTOMER_NOTES"), false);
+});
+
 test("all-branch access comes from the server scope when present", () => {
   assert.equal(canAccessAllBranches({
     role: "MANAGER",

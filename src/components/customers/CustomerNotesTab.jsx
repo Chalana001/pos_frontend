@@ -4,7 +4,7 @@ import { toast } from "react-hot-toast";
 import { Plus, Trash2, Edit3, Pin } from "lucide-react";
 import { customersAPI } from "../../api/customers.api";
 
-const CustomerNotesTab = ({ customerId }) => {
+const CustomerNotesTab = ({ customerId, canManageNotes = false }) => {
   const [loading, setLoading] = useState(false);
   const [notes, setNotes] = useState([]);
 
@@ -42,6 +42,7 @@ const CustomerNotesTab = ({ customerId }) => {
   }, [notes]);
 
   const handleAdd = async () => {
+    if (!canManageNotes) return;
     const v = newNote.trim();
     if (!v) return toast.error("Write a note first");
 
@@ -69,6 +70,7 @@ const CustomerNotesTab = ({ customerId }) => {
   };
 
   const saveEdit = async () => {
+    if (!canManageNotes) return;
     const v = editValue.trim();
     if (!v) return toast.error("Note cannot be empty");
 
@@ -90,6 +92,7 @@ const CustomerNotesTab = ({ customerId }) => {
   };
 
   const deleteNote = async (noteId) => {
+    if (!canManageNotes) return;
     try {
       await customersAPI.deleteNote(noteId);
       toast.success("Note deleted ✅");
@@ -101,28 +104,29 @@ const CustomerNotesTab = ({ customerId }) => {
 
   return (
     <div className="space-y-5">
-      {/* Add note box */}
-      <div className="sales-panel-enter shell-panel shell-panel-hover rounded-xl border border-slate-200 bg-white p-4" style={{ animationDelay: "70ms" }}>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="font-semibold text-slate-800">Add Note</h3>
-          <span className="text-xs text-slate-500">Customer #{customerId}</span>
-        </div>
+      {canManageNotes && (
+        <div className="sales-panel-enter shell-panel shell-panel-hover rounded-xl border border-slate-200 bg-white p-4" style={{ animationDelay: "70ms" }}>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold text-slate-800">Add Note</h3>
+            <span className="text-xs text-slate-500">Customer #{customerId}</span>
+          </div>
 
-        <textarea
-          value={newNote}
-          onChange={(e) => setNewNote(e.target.value)}
-          rows={4}
-          placeholder="Type customer note here..."
-          className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
-        />
+          <textarea
+            value={newNote}
+            onChange={(e) => setNewNote(e.target.value)}
+            rows={4}
+            placeholder="Type customer note here..."
+            className="w-full border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-accent"
+          />
 
-        <div className="flex justify-end mt-3">
-          <Button type="button" onClick={handleAdd} disabled={saving}>
-            <Plus size={18} className="mr-2" />
-            {saving ? "Saving..." : "Add Note"}
-          </Button>
+          <div className="flex justify-end mt-3">
+            <Button type="button" onClick={handleAdd} disabled={saving}>
+              <Plus size={18} className="mr-2" />
+              {saving ? "Saving..." : "Add Note"}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Notes list */}
       <div className="sales-panel-enter shell-panel overflow-hidden rounded-xl border border-slate-200 bg-white" style={{ animationDelay: "120ms" }}>
@@ -157,7 +161,7 @@ const CustomerNotesTab = ({ customerId }) => {
                       </span>
                     </div>
 
-                    {editingId === n.id ? (
+                    {editingId === n.id && canManageNotes ? (
                       <div className="space-y-2">
                         <textarea
                           rows={3}
@@ -190,23 +194,27 @@ const CustomerNotesTab = ({ customerId }) => {
                         <Pin size={18} />
                       </button>
 
-                      <button aria-label="Edit"
-                        type="button"
-                        onClick={() => startEdit(n)}
-                        className="p-2 rounded-lg border border-slate-200 hover:bg-white text-accent"
-                        title="Edit"
-                      >
-                        <Edit3 size={18} />
-                      </button>
+                      {canManageNotes && (
+                        <>
+                          <button aria-label="Edit"
+                            type="button"
+                            onClick={() => startEdit(n)}
+                            className="p-2 rounded-lg border border-slate-200 hover:bg-white text-accent"
+                            title="Edit"
+                          >
+                            <Edit3 size={18} />
+                          </button>
 
-                      <button aria-label="Delete"
-                        type="button"
-                        onClick={() => deleteNote(n.id)}
-                        className="p-2 rounded-lg border border-slate-200 hover:bg-white text-danger"
-                        title="Delete"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                          <button aria-label="Delete"
+                            type="button"
+                            onClick={() => deleteNote(n.id)}
+                            className="p-2 rounded-lg border border-slate-200 hover:bg-white text-danger"
+                            title="Delete"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
