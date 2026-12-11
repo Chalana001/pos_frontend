@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   // --- POS & Sales ---
   ACCESS_POS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   VIEW_SALES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN], // අලුතින් එකතු කළා
+  RECORD_SALE_PAYMENTS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   CANCEL_ORDERS: [ROLES.MANAGER, ROLES.ADMIN],
   PROCESS_RETURNS: [ROLES.MANAGER, ROLES.ADMIN],
   MANAGE_WARRANTY_SETTINGS: [ROLES.MANAGER, ROLES.ADMIN],
@@ -87,6 +88,7 @@ const BACKEND_PERMISSION_KEY = {
   VIEW_REPORTS: 'reports.view',
   ACCESS_POS: 'sales.order.create',
   VIEW_SALES: 'sales.order.read',
+  RECORD_SALE_PAYMENTS: 'sales.payment.record',
   CANCEL_ORDERS: 'sales.order.cancel',
   PROCESS_RETURNS: 'sales.return.process',
   MANAGE_WARRANTY_SETTINGS: 'warranties.templates.manage',

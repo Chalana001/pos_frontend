@@ -2,12 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-hot-toast';
 import { Search, UserPlus, User } from 'lucide-react';
 import { customersAPI } from '../../api/customers.api';
+import { useAuth } from '../../context/AuthContext';
+import { hasPermission } from '../../utils/permissions';
 import { useDebounce } from '../../hooks/useDebounce';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
 import LoadingSpinner from '../common/LoadingSpinner';
 
 const CustomerSelect = ({ isOpen, onClose, onSelectCustomer }) => {
+  const { user } = useAuth();
+  const canCreateCustomer = hasPermission(user, 'CREATE_CUSTOMERS');
   const [searchQuery, setSearchQuery] = useState('');
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -50,6 +54,7 @@ const CustomerSelect = ({ isOpen, onClose, onSelectCustomer }) => {
 
   const handleAddCustomer = async (e) => {
     e.preventDefault();
+    if (!canCreateCustomer) return;
     try {
       const response = await customersAPI.create({
         ...newCustomer,
@@ -116,9 +121,11 @@ const CustomerSelect = ({ isOpen, onClose, onSelectCustomer }) => {
               autoFocus
             />
           </div>
-          <Button onClick={() => setShowAddForm(true)} className="px-4 rounded-xl bg-accent-soft text-accent hover:bg-slate-100 border border-slate-200">
-            <UserPlus size={20} />
-          </Button>
+          {canCreateCustomer && (
+            <Button onClick={() => setShowAddForm(true)} className="px-4 rounded-xl bg-accent-soft text-accent hover:bg-slate-100 border border-slate-200">
+              <UserPlus size={20} />
+            </Button>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-2">

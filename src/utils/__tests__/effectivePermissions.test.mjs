@@ -17,6 +17,15 @@ test("server effective permissions override legacy role defaults", () => {
 test("legacy role fallback remains available without an authorization contract", () => {
   assert.equal(hasPermission("CASHIER", "ACCESS_POS"), true);
   assert.equal(hasPermission("CASHIER", "CANCEL_ORDERS"), false);
+  assert.equal(hasPermission("CASHIER", "RECORD_SALE_PAYMENTS"), true);
+  assert.equal(hasPermission({
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["sales.payment.record"] },
+  }, "RECORD_SALE_PAYMENTS"), true);
+  assert.equal(hasPermission({
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["sales.payment.record"] },
+  }, "RECORD_SALE_PAYMENTS"), true);
 });
 
 test("customer note UI checks follow effective grants with a legacy role fallback", () => {

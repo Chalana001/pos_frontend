@@ -332,14 +332,15 @@ const SalesDetailsPage = () => {
 
   const isCanceled = sale.status === 'CANCELED';
   const canCancelOrder =
-    hasPermission(user?.role, "CANCEL_ORDERS") &&
+    hasPermission(user, "CANCEL_ORDERS") &&
     hasPlanFeature(user?.planName, "ORDER_CANCEL");
   const canProcessReturn =
     !isCanceled &&
     hasPermission(user?.role, "PROCESS_RETURNS") &&
     hasPlanFeature(user?.planName, "ORDER_RETURNS");
   const saleDue = Number(sale.dueAmount || 0);
-  const canPaySale = !isCanceled && sale.customerId && saleDue > 0;
+  const canPaySale = !isCanceled && sale.customerId && saleDue > 0
+    && hasPermission(user, "RECORD_SALE_PAYMENTS");
 
   // The money on this sale, laid out the way the cart showed it at the till: shelf total,
   // then what each kind of cut took off, then what was owed. Every figure comes from the
