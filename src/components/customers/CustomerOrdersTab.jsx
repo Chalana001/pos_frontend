@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 
 import { customersAPI } from "../../api/customers.api";
+import { useBranch } from "../../context/BranchContext";
 import { formatCurrency } from "../../utils/formatters";
 import CustomSelect from "../common/CustomSelect";
 
@@ -14,15 +15,23 @@ const paymentTypeOptions = [
 
 const CustomerOrdersTab = ({ customerId }) => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
+  const { selectedBranchId, loadingBranches } = useBranch();
+  const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [paymentType, setPaymentType] = useState("ALL");
 
   useEffect(() => {
     const fetchOrders = async () => {
+      if (loadingBranches) return;
+      if (selectedBranchId <= 0) {
+        setOrders([]);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
         const params = {
+          branchId: selectedBranchId,
           page: 0,
           size: 20,
           orderType: paymentType,
@@ -38,7 +47,7 @@ const CustomerOrdersTab = ({ customerId }) => {
     };
 
     fetchOrders();
-  }, [customerId, paymentType]);
+  }, [customerId, loadingBranches, paymentType, selectedBranchId]);
 
   return (
     <div className="space-y-4">
@@ -63,7 +72,7 @@ const CustomerOrdersTab = ({ customerId }) => {
           <h3 className="font-semibold text-slate-800">Orders</h3>
         </div>
 
-        {loading ? (
+        {loading || loadingBranches ? (
           <div className="p-6 text-sm text-slate-500">Loading orders...</div>
         ) : orders.length === 0 ? (
           <div className="p-6 text-sm text-slate-500">No orders found.</div>

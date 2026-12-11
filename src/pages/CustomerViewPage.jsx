@@ -26,6 +26,9 @@ const CustomerViewPage = () => {
   const navigate = useNavigate();
   const { id } = useParams();
   const { user } = useAuth();
+  const canUpdateCustomer = hasPermission(user, "UPDATE_CUSTOMERS");
+  const canRecordCustomerPayment = hasPermission(user, "RECORD_CUSTOMER_PAYMENTS");
+  const canViewCustomerOrders = hasPermission(user, "VIEW_CUSTOMER_ORDERS");
   const canManageNotes = hasPermission(user, "MANAGE_CUSTOMER_NOTES");
   const canViewNotes = canManageNotes || hasPermission(user, "VIEW_CUSTOMER_NOTES");
 
@@ -76,8 +79,17 @@ const CustomerViewPage = () => {
   };
 
   useEffect(() => {
-    if (!canViewNotes && tab === "notes") setTab("orders");
-  }, [canViewNotes, tab]);
+    let nextTab = null;
+    if (tab === "orders" && !canViewCustomerOrders) {
+      nextTab = canViewNotes ? "notes" : "loyalty";
+    } else if (tab === "notes" && !canViewNotes) {
+      nextTab = canViewCustomerOrders ? "orders" : "loyalty";
+    }
+    if (nextTab) {
+      setTab(nextTab);
+      setOpenedTabs((previous) => ({ ...previous, [nextTab]: true }));
+    }
+  }, [canViewCustomerOrders, canViewNotes, tab]);
 
   const refreshCustomer = async () => {
     const res = await customersAPI.getById(id);
@@ -121,7 +133,7 @@ const CustomerViewPage = () => {
           <Button variant="secondary" onClick={() => navigate("/customers")}>
             Back
           </Button>
-          <Button onClick={() => navigate(`/customers/${id}/edit`)}>Edit</Button>
+          {canUpdateCustomer && <Button onClick={() => navigate(`/customers/${id}/edit`)}>Edit</Button>}
         </div>
       </div>
 
@@ -197,7 +209,7 @@ const CustomerViewPage = () => {
                         {formatCurrency(customer?.dueAmount || 0)}
                       </div>
 
-                      {(customer?.dueAmount || 0) > 0 && (
+                      {canRecordCustomerPayment && (customer?.dueAmount || 0) > 0 && (
                         <Button
                           size="sm"
                           onClick={() => setShowPaymentModal(true)}
@@ -223,15 +235,17 @@ const CustomerViewPage = () => {
             </div>
 
             <div className="flex gap-2 border-b border-slate-200 pb-2">
-              <button
-                onClick={() => onTabChange("orders")}
-                className={`profile-tab-chip rounded-lg px-4 py-2 text-sm font-medium ${
-                  tab === "orders" ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"
-                }`}
-                style={{ animationDelay: "120ms" }}
-              >
-                Orders
-              </button>
+              {canViewCustomerOrders && (
+                <button
+                  onClick={() => onTabChange("orders")}
+                  className={`profile-tab-chip rounded-lg px-4 py-2 text-sm font-medium ${
+                    tab === "orders" ? "bg-accent text-white" : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                  style={{ animationDelay: "120ms" }}
+                >
+                  Orders
+                </button>
+              )}
 
               {canViewNotes && (
                 <button
@@ -256,7 +270,7 @@ const CustomerViewPage = () => {
               </button>
             </div>
 
-            {tab === "orders" ? (
+            {tab === "orders" && canViewCustomerOrders ? (
               openedTabs.orders ? (
                 <CustomerOrdersTab customerId={id} />
               ) : (
@@ -275,7 +289,7 @@ const CustomerViewPage = () => {
                 <div className="text-sm text-slate-500">Open notes tab to load data.</div>
               )
             ) : (
-              <div className="text-sm text-slate-500">Open orders tab to load data.</div>
+              <div className="text-sm text-slate-500">No customer activity is available for this account.</div>
             )}
           </div>
         )}

@@ -167,8 +167,8 @@ const AppRoutes = () => {
         <Route path="items/print-barcodes" element={<ProtectedRoute permission="VIEW_ITEMS" feature="BARCODE_PRINT" requiresOnline>{withSuspense(<BarcodePrintPage />)}</ProtectedRoute>} />
 
         <Route path="customers" element={<ProtectedRoute permission="MANAGE_CUSTOMERS" requiresOnline>{withSuspense(<Customers />)}</ProtectedRoute>} />
-        <Route path="customers/new" element={<ProtectedRoute permission="MANAGE_CUSTOMERS" requiresOnline>{withSuspense(<CustomerFormPage mode="create" />)}</ProtectedRoute>} />
-        <Route path="customers/:id/edit" element={<ProtectedRoute permission="MANAGE_CUSTOMERS" requiresOnline>{withSuspense(<CustomerFormPage mode="edit" />)}</ProtectedRoute>} />
+        <Route path="customers/new" element={<ProtectedRoute permission="CREATE_CUSTOMERS" requiresOnline>{withSuspense(<CustomerFormPage mode="create" />)}</ProtectedRoute>} />
+        <Route path="customers/:id/edit" element={<ProtectedRoute permission="UPDATE_CUSTOMERS" requiresOnline>{withSuspense(<CustomerFormPage mode="edit" />)}</ProtectedRoute>} />
         <Route path="customers/:id" element={<ProtectedRoute permission="MANAGE_CUSTOMERS" requiresOnline>{withSuspense(<CustomerViewPage />)}</ProtectedRoute>} />
 
         <Route path="shifts" element={<ProtectedRoute permission="MANAGE_SHIFTS" requiresOnline>{withSuspense(<Shifts />)}</ProtectedRoute>} />

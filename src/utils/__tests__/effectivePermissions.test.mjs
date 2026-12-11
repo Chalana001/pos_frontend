@@ -22,6 +22,20 @@ test("legacy role fallback remains available without an authorization contract",
 test("customer note UI checks follow effective grants with a legacy role fallback", () => {
   assert.equal(hasPermission("CASHIER", "VIEW_CUSTOMER_NOTES"), true);
   assert.equal(hasPermission("CASHIER", "MANAGE_CUSTOMER_NOTES"), true);
+  assert.equal(hasPermission("CASHIER", "CREATE_CUSTOMERS"), true);
+  assert.equal(hasPermission("CASHIER", "UPDATE_CUSTOMERS"), false);
+  assert.equal(hasPermission("CASHIER", "RECORD_CUSTOMER_PAYMENTS"), true);
+  const customerActions = {
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["customers.create", "customers.payment.record"] },
+  };
+  assert.equal(hasPermission(customerActions, "CREATE_CUSTOMERS"), true);
+  assert.equal(hasPermission(customerActions, "UPDATE_CUSTOMERS"), false);
+  assert.equal(hasPermission(customerActions, "RECORD_CUSTOMER_PAYMENTS"), true);
+  assert.equal(hasPermission({
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["customers.orders.read"] },
+  }, "VIEW_CUSTOMER_ORDERS"), true);
   assert.equal(hasPermission({
     role: "CASHIER",
     authorization: { effectivePermissionKeys: ["customers.notes.read"] },

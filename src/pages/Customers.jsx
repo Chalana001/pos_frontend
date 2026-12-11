@@ -3,6 +3,8 @@ import { toast } from "react-hot-toast";
 import { Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
+import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../utils/permissions";
 import { customersAPI } from "../api/customers.api";
 import Card from "../components/common/Card";
 import Button from "../components/common/Button";
@@ -22,6 +24,8 @@ const statusOptions = [
 
 const CustomersListPage = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canCreateCustomer = hasPermission(user, "CREATE_CUSTOMERS");
 
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -133,10 +137,12 @@ const CustomersListPage = () => {
       <div className="page-section-enter flex items-center justify-between" style={{ animationDelay: "40ms" }}>
         <h1 className="text-3xl font-bold text-slate-800">Customers</h1>
 
-        <Button onClick={() => navigate("/customers/new")}>
-          <Plus size={20} className="mr-2" />
-          Add Customer
-        </Button>
+        {canCreateCustomer && (
+          <Button onClick={() => navigate("/customers/new")}>
+            <Plus size={20} className="mr-2" />
+            Add Customer
+          </Button>
+        )}
       </div>
 
       <Card className="sales-panel-enter sales-panel-hover overflow-hidden p-0" style={{ animationDelay: "90ms" }}>
