@@ -66,6 +66,13 @@ api.interceptors.request.use(
       }
     }
 
+    const selectedBranchId = localStorage.getItem("branchId");
+    if (selectedBranchId && Number.isInteger(Number(selectedBranchId)) && Number(selectedBranchId) > 0) {
+      config.headers["X-Branch-ID"] = String(Number(selectedBranchId));
+    } else {
+      delete config.headers["X-Branch-ID"];
+    }
+
     return config;
   },
   (error) => Promise.reject(error)

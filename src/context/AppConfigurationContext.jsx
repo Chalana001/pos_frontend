@@ -80,11 +80,9 @@ export const AppConfigurationProvider = ({ children }) => {
   const { user, isAuthenticated, hasOnlineSession, isOnline } = useAuth();
   const { selectedBranchId } = useBranch();
   const activeBranchId = useMemo(() => {
-    if (user?.role === 'ADMIN') {
-      return selectedBranchId && Number(selectedBranchId) > 0 ? Number(selectedBranchId) : null;
-    }
+    if (selectedBranchId && Number(selectedBranchId) > 0) return Number(selectedBranchId);
     return user?.branchId ? Number(user.branchId) : null;
-  }, [selectedBranchId, user?.branchId, user?.role]);
+  }, [selectedBranchId, user?.branchId]);
   const [configuration, setConfiguration] = useState(() => readCachedConfigurationForBranch(activeBranchId));
   const [loading, setLoading] = useState(false);
 

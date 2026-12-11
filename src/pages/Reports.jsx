@@ -306,8 +306,14 @@ const Reports = ({ mode = "basic" }) => {
   const [filters, setFilters] = useState(() => Object.fromEntries(Object.entries(defaultFilters).map(([key, value]) => [key, searchParams.get(key) || value])));
   const [savedViews, setSavedViews] = useState([]);
 
-  const { selectedBranchId, setSelectedBranchId, branches } = useBranch();
+  const { selectedBranchId: operatingBranchId, branches, loadingBranches, scopeMode } = useBranch();
   const { user } = useAuth();
+  const canAggregateBranchReports = scopeMode === "ALL";
+  const [selectedBranchId, setSelectedBranchId] = useState(0);
+  const reportBranchOptions = useMemo(() => [
+    ...(canAggregateBranchReports ? [{ value: 0, label: "All allowed branches" }] : []),
+    ...branches.map((branch) => ({ value: Number(branch.id), label: branch.name })),
+  ], [branches, canAggregateBranchReports]);
   const reportRef = useRef(null);
   const restoredBranchRef = useRef(false);
   const savedViewsKey = `reportViews:${window.location.hostname}:${user?.userId || user?.username || "anonymous"}:${mode}`;
@@ -320,14 +326,31 @@ const Reports = ({ mode = "basic" }) => {
   }, [activeTab, loadedTab]);
 
   useEffect(() => {
-    if (restoredBranchRef.current) return;
-    const branch = Number(searchParams.get("branch"));
-    if (Number.isFinite(branch) && branches.some((item) => Number(item.id) === branch)) {
-      setSelectedBranchId(branch);
-      restoredBranchRef.current = true;
+    if (restoredBranchRef.current || loadingBranches) return;
+    const branchValue = searchParams.get("branch");
+    const requestedBranch = branchValue === null ? null : Number(branchValue);
+    if (requestedBranch === 0 && canAggregateBranchReports) {
+      setSelectedBranchId(0);
+    } else if (Number.isFinite(requestedBranch)
+        && requestedBranch > 0
+        && branches.some((item) => Number(item.id) === requestedBranch)) {
+      setSelectedBranchId(requestedBranch);
+    } else {
+      setSelectedBranchId(operatingBranchId || Number(branches[0]?.id || 0));
     }
+    restoredBranchRef.current = true;
     try { setSavedViews(JSON.parse(localStorage.getItem(savedViewsKey) || "[]")); } catch { setSavedViews([]); }
-  }, [branches, savedViewsKey, searchParams, setSelectedBranchId]);
+  }, [branches, canAggregateBranchReports, loadingBranches, operatingBranchId, savedViewsKey, searchParams]);
+
+  useEffect(() => {
+    if (loadingBranches) return;
+    const allowed = selectedBranchId === 0
+      ? canAggregateBranchReports
+      : branches.some((branch) => Number(branch.id) === Number(selectedBranchId));
+    if (!allowed) {
+      setSelectedBranchId(operatingBranchId || Number(branches[0]?.id || 0));
+    }
+  }, [branches, canAggregateBranchReports, loadingBranches, operatingBranchId, selectedBranchId]);
 
   useEffect(() => {
     const next = new URLSearchParams();
@@ -1109,6 +1132,23 @@ const Reports = ({ mode = "basic" }) => {
             buttonClassName="h-10 py-0 rounded-xl"
           />
           {savedViews.length > 0 && <Button variant="secondary" onClick={() => { const name = window.prompt("Saved view name to delete"); if (name) deleteSavedView(name); }}>Delete View</Button>}
+          {reportBranchOptions.length > 1 && (
+            <div className="min-w-[190px]">
+              <label className="mb-1 block text-xs font-semibold text-slate-500">Report branch scope</label>
+              <CustomSelect
+                value={selectedBranchId}
+                onChange={(value) => {
+                  setSelectedBranchId(Number(value));
+                  resetPage();
+                  setFilterVersion((version) => version + 1);
+                }}
+                options={reportBranchOptions}
+                valueKey="value"
+                labelKey="label"
+                buttonClassName="h-10 py-0 rounded-xl"
+              />
+            </div>
+          )}
           <p className="text-xs font-semibold text-slate-500">Filters are stored in the URL for sharing and reload.</p>
         </div>
       </Card>

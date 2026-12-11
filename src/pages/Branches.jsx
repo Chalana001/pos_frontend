@@ -6,14 +6,14 @@ import { useNavigate } from "react-router-dom";
 import { branchesAPI } from "../api/branches.api";
 import { useAuth } from "../context/AuthContext";
 import { useBranch } from "../context/BranchContext";
+import { cacheBranches } from "../offline/db";
+import { hasPermission } from "../utils/permissions";
 
 import Card from "../components/common/Card";
 import Table from "../components/common/Table";
 import Button from "../components/common/Button";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import SharedModal from "../components/common/Modal";
-
-const ALL_BRANCH_OPTION = { id: 0, name: "All Branches" };
 
 const MAX_LOGO_SIZE_BYTES = 100 * 1024;
 
@@ -30,7 +30,8 @@ const Branches = () => {
   const { user } = useAuth();
   const { setBranches } = useBranch(); // refresh main dropdown after changes
 
-  const isAdmin = user?.role === "ADMIN";
+  const canManageBranches = hasPermission(user, "branches.manage");
+  const canCreateBranches = canManageBranches && user?.authorization?.branchScope?.mode === "ALL";
 
   const [branches, setLocalBranches] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -68,10 +69,11 @@ const Branches = () => {
       const list = res.data || [];
       setLocalBranches(list);
 
-      // ✅ update BranchContext dropdown list too
+      // Keep the operating-branch selector limited to active branches in the server response.
       if (setBranches) {
-        const filtered = list.filter((b) => Number(b.id) !== 0);
-        setBranches(isAdmin ? [ALL_BRANCH_OPTION, ...filtered] : filtered);
+        const activeBranches = list.filter((branch) => Number(branch.id) > 0 && branch.active !== false);
+        setBranches(activeBranches);
+        await cacheBranches(activeBranches);
       }
     } catch (err) {
       console.error(err);
@@ -240,9 +242,9 @@ const Branches = () => {
           <Button
             size="sm"
             variant="secondary"
-            disabled={!isAdmin}
+            disabled={!canManageBranches}
             onClick={() => openEdit(b)}
-            title={!isAdmin ? "Admin only" : ""}
+            title={!canManageBranches ? "Missing branch-management permission" : ""}
           >
             <Edit size={16} className="mr-1" />
             Edit
@@ -251,9 +253,9 @@ const Branches = () => {
           <Button
             size="sm"
             variant="outline"
-            disabled={!isAdmin || !b.active}
+            disabled={!canManageBranches || !b.active}
             onClick={() => setDeactivateTarget(b)}
-            title={!isAdmin ? "Admin only" : !b.active ? "Already inactive" : ""}
+            title={!canManageBranches ? "Missing branch-management permission" : !b.active ? "Already inactive" : ""}
           >
             <Trash2 size={16} className="mr-1" />
             Deactivate
@@ -269,10 +271,11 @@ const Branches = () => {
         <h1 className="text-3xl font-bold text-slate-800">Branch Management</h1>
 
         <div className="flex gap-3">
-          <Button variant="secondary" onClick={() => navigate("/receipt-settings")} disabled={!isAdmin}>
+          <Button variant="secondary" onClick={() => navigate("/receipt-settings")} disabled={!canManageBranches}>
             Receipt Design
           </Button>
-          <Button onClick={() => setCreateOpen(true)} disabled={!isAdmin}>
+          <Button onClick={() => setCreateOpen(true)} disabled={!canCreateBranches}
+            title={!canCreateBranches ? "Creating a branch requires all-branch access" : ""}>
             <Plus size={18} className="mr-2" />
             Create Branch
           </Button>

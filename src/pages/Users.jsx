@@ -17,7 +17,6 @@ import SharedModal from "../components/common/Modal";
 const Users = () => {
     const { user, refreshCurrentUser } = useAuth();
     const { branches } = useBranch(); // for display / assign branch
-    const { selectedBranchId } = useBranch();
 
     const [users, setUsers] = useState([]);
     const [assignableRoles, setAssignableRoles] = useState([]);
@@ -143,19 +142,11 @@ const Users = () => {
             data = data.filter((u) => u.enabled === enabled);
         }
 
-        // ✅ main branch dropdown filter (selectedBranchId)
-        if (selectedBranchId !== 0) {
-            data = data.filter((u) =>
-                u.branchScopeMode === "ALL"
-                || (u.branchIds || [u.branchId]).some((id) => Number(id) === Number(selectedBranchId))
-            );
-        }
-
         // sort: active first, then admin/manager/cashier
         data.sort((a, b) => Number(b.enabled) - Number(a.enabled));
 
         return data;
-    }, [users, searchQuery, roleFilter, statusFilter, selectedBranchId]);
+    }, [users, searchQuery, roleFilter, statusFilter]);
 
     // ---------- Actions ----------
     const handleCreateUser = async () => {

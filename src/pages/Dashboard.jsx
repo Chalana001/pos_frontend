@@ -3,7 +3,6 @@ import { useAuth } from "../context/AuthContext";
 import { dashboardAPI } from "../api/dashboard.api";
 import { formatCurrency } from "../utils/formatters";
 import { tileTone } from "../utils/chartTheme";
-import { canAccessAllBranches } from "../utils/permissions";
 import Card from "../components/common/Card";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import { Skeleton } from "../components/common/Skeleton";
@@ -107,7 +106,7 @@ const Dashboard = () => {
   const [chartMode, setChartMode] = useState("daily"); 
   const [chartLoading, setChartLoading] = useState(false);
   const [chartReady, setChartReady] = useState(false);
-  const branchId = canAccessAllBranches(user?.role) ? selectedBranchId : user?.branchId;
+  const branchId = selectedBranchId > 0 ? selectedBranchId : user?.branchId;
 
   useEffect(() => {
     if (branchId === null || branchId === undefined) {

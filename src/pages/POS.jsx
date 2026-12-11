@@ -417,7 +417,7 @@ const POS = () => {
     configuration?.stockOverrideMode !== "BLOCK" &&
     canRoleConfirmStockOverride(user?.role, configuration);
   const canAddWarranty = canUseServer && canRoleAddWarranty(user?.role, configuration);
-  const fallbackBranchId = isAdminUser ? (selectedBranchId || null) : (user?.branchId || null);
+  const fallbackBranchId = Number(selectedBranchId) > 0 ? Number(selectedBranchId) : (user?.branchId || null);
   const effectiveBranchId = myShift?.branchId || fallbackBranchId;
   const effectiveBranch = branches.find((branch) => Number(branch.id) === Number(effectiveBranchId)) || null;
   const canSell = !!effectiveBranchId && (isFreeLocalSalesPlan || queueCartActive || (canUseServer ? !!myShift : true));
