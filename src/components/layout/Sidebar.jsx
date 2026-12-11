@@ -71,6 +71,7 @@ const Sidebar = ({ isOpen, setIsOpen, isDesktopCollapsed, setIsDesktopCollapsed 
     location.pathname.startsWith("/dining-tables") ||
     location.pathname.startsWith("/receipt-settings") ||
     location.pathname.startsWith("/users") ||
+    location.pathname.startsWith("/roles") ||
     location.pathname.startsWith("/warranties/settings") ||
     location.pathname.startsWith("/settings/payment-methods") ||
     location.pathname.startsWith("/settings/cash-denominations");
@@ -773,6 +774,7 @@ return (
                 hasPermission(user, "MANAGE_APP_CONFIGURATION") ||
                 hasPermission(user, "MANAGE_BRANCHES") ||
                 hasPermission(user, "MANAGE_USERS") ||
+                hasPermission(user, "roles.read") ||
                 hasPermission(user, "MANAGE_WARRANTY_SETTINGS") ||
                 hasPermission(user, "MANAGE_PAYMENT_METHODS");
 
@@ -832,6 +834,19 @@ return (
                           }
                         >
                           {t("Users")}
+                        </NavLink>
+                      )}
+
+                      {hasPermission(user, "roles.read") && canOpenPath("/roles") && (
+                        <NavLink
+                          to="/roles"
+                          className={({ isActive }) =>
+                            `block px-3 py-2 rounded-lg text-sm transition-colors ${
+                              isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                            }`
+                          }
+                        >
+                          {t("Roles")}
                         </NavLink>
                       )}
 
