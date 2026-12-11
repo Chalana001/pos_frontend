@@ -6,6 +6,9 @@ export const usersAPI = {
 
   // GET /users
   list: () => api.get("/users"),
+  accountUsage: () => api.get("/users/account-usage"),
+  assignableRoles: () => api.get("/users/assignable-roles"),
+  assignRole: (userId, payload) => api.put(`/users/${userId}/role`, payload),
 
   salesFilter: (params = {}) => api.get("/users/sales-filter", { params }),
 

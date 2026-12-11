@@ -4,6 +4,7 @@ import { Search, UserPlus, Shield, KeyRound, ToggleLeft, ToggleRight } from "luc
 
 import { usersAPI } from "../api/users.api";
 import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../utils/permissions";
 import { useBranch } from "../context/BranchContext";
 
 import Card from "../components/common/Card";
@@ -19,6 +20,8 @@ const Users = () => {
     const { selectedBranchId } = useBranch();
 
     const [users, setUsers] = useState([]);
+    const [assignableRoles, setAssignableRoles] = useState([]);
+    const [accountUsage, setAccountUsage] = useState(null);
     const [loading, setLoading] = useState(false);
 
     const [searchQuery, setSearchQuery] = useState("");
@@ -38,35 +41,40 @@ const Users = () => {
     const [createForm, setCreateForm] = useState({
         username: "",
         password: "",
-        role: "CASHIER",
-        branchId: "",
+        roleId: "",
+        branchScopeMode: "SELECTED",
+        branchIds: [],
     });
 
     const [resetForm, setResetForm] = useState({
         newPassword: "",
     });
 
-    const [assignForm, setAssignForm] = useState({
-        branchId: "",
-    });
+    const [assignForm, setAssignForm] = useState({ roleId: "", branchScopeMode: "SELECTED", branchIds: [] });
 
-    const isAdmin = user?.role === "ADMIN";
+    const canReadUsers = hasPermission(user, "users.read");
+    const canAssignRoles = hasPermission(user, "users.assign-role");
+    const canAssignBranches = hasPermission(user, "users.assign-branch");
+    const canCreateUsers = hasPermission(user, "users.create") && canAssignBranches;
+    const canManageStatus = hasPermission(user, "users.manage-status");
+    const canResetPassword = hasPermission(user, "users.reset-password");
+    const roleFilters = new Map(users.filter((u) => u.roleKey || u.role)
+        .map((u) => [u.roleKey || u.role, u.roleName || u.role]));
+    assignableRoles.forEach((role) => roleFilters.set(role.roleKey, role.displayName));
     const roleFilterOptions = [
         { value: "ALL", label: "All Roles" },
-        { value: "ADMIN", label: "ADMIN" },
-        { value: "MANAGER", label: "MANAGER" },
-        { value: "CASHIER", label: "CASHIER" },
+        ...Array.from(roleFilters, ([value, label]) => ({ value, label })),
     ];
     const statusFilterOptions = [
         { value: "ALL", label: "All Status" },
         { value: "ENABLED", label: "Enabled" },
         { value: "DISABLED", label: "Disabled" },
     ];
-    const userRoleOptions = [
-        { value: "CASHIER", label: "CASHIER" },
-        { value: "MANAGER", label: "MANAGER" },
-        { value: "ADMIN", label: "ADMIN" },
-    ];
+    const userRoleOptions = assignableRoles.map((role) => ({
+        value: role.roleId,
+        label: role.displayName,
+        roleKey: role.roleKey,
+    }));
     const branchOptions = (branches || [])
         .filter((branch) => Number(branch.id) !== 0)
         .map((branch) => ({
@@ -88,10 +96,21 @@ const Users = () => {
     };
 
     useEffect(() => {
-        if (!isAdmin) return;
+        if (!canReadUsers) return;
         fetchUsers();
-         
-    }, [isAdmin]);
+        if (canCreateUsers) {
+            usersAPI.accountUsage().then((res) => setAccountUsage(res.data)).catch((err) => {
+                console.error(err);
+                toast.error("Failed to load account usage");
+            });
+        }
+        if (canAssignRoles) {
+            usersAPI.assignableRoles().then((res) => setAssignableRoles(res.data || [])).catch((err) => {
+                console.error(err);
+                toast.error("Failed to load assignable roles");
+            });
+        }
+    }, [canReadUsers, canCreateUsers, canAssignRoles]);
 
     const branchNameById = useMemo(() => {
         const map = new Map();
@@ -108,7 +127,7 @@ const Users = () => {
         }
 
         if (roleFilter !== "ALL") {
-            data = data.filter((u) => u.role === roleFilter);
+            data = data.filter((u) => (u.roleKey || u.role) === roleFilter);
         }
 
         if (statusFilter !== "ALL") {
@@ -119,7 +138,8 @@ const Users = () => {
         // ✅ main branch dropdown filter (selectedBranchId)
         if (selectedBranchId !== 0) {
             data = data.filter((u) =>
-                u.role === "ADMIN" || Number(u.branchId) === Number(selectedBranchId)
+                u.branchScopeMode === "ALL"
+                || (u.branchIds || [u.branchId]).some((id) => Number(id) === Number(selectedBranchId))
             );
         }
 
@@ -131,26 +151,40 @@ const Users = () => {
 
     // ---------- Actions ----------
     const handleCreateUser = async () => {
-        if (!createForm.username || !createForm.password || !createForm.role) {
+        if (!createForm.username || !createForm.password || !createForm.roleId) {
             toast.error("Please fill username, password and role");
             return;
         }
-
-        const payload = {
-            username: createForm.username.trim(),
-            password: createForm.password,
-            role: createForm.role,
-            branchId: createForm.branchId ? Number(createForm.branchId) : null,
-        };
+        const selectedRole = assignableRoles.find((role) => role.roleId === createForm.roleId);
+        if (createForm.branchScopeMode === "SELECTED" && !createForm.branchIds.length) {
+            toast.error("Select at least one branch");
+            return;
+        }
+        if (selectedRole?.roleKey === "CASHIER" && createForm.branchIds.length !== 1) {
+            toast.error("Cashier accounts require exactly one branch");
+            return;
+        }
 
         try {
-            await usersAPI.create(payload);
+            await usersAPI.create({
+                username: createForm.username.trim(),
+                password: createForm.password,
+                roleId: createForm.roleId,
+                branchScopeMode: createForm.branchScopeMode,
+                branchIds: createForm.branchScopeMode === "ALL" ? [] : createForm.branchIds.map(Number),
+            });
             toast.success("User created");
             setCreateOpen(false);
-            setCreateForm({ username: "", password: "", role: "CASHIER", branchId: "" });
+            setCreateForm({ username: "", password: "", roleId: "", branchScopeMode: "SELECTED", branchIds: [] });
             fetchUsers();
+            usersAPI.accountUsage().then((res) => setAccountUsage(res.data)).catch((err) => {
+                console.error(err);
+                setAccountUsage(null);
+                toast.error("Account usage is unavailable");
+            });
         } catch (err) {
             console.error(err);
+            usersAPI.accountUsage().then((res) => setAccountUsage(res.data)).catch(() => setAccountUsage(null));
             toast.error(err?.response?.data?.message || "Failed to create user");
         }
     };
@@ -193,27 +227,50 @@ const Users = () => {
 
     const openAssignBranch = (u) => {
         setSelectedUser(u);
-        setAssignForm({ branchId: u.branchId ?? "" });
+        setAssignForm({
+            roleId: u.roleId || "",
+            branchScopeMode: u.branchScopeMode === "ALL" ? "ALL" : "SELECTED",
+            branchIds: u.branchIds || (u.branchId ? [u.branchId] : []),
+        });
         setAssignBranchOpen(true);
     };
 
     const handleAssignBranch = async () => {
         if (!selectedUser) return;
-        if (!assignForm.branchId) {
-            toast.error("Select a branch");
+        const selectedRole = assignableRoles.find((role) => role.roleId === assignForm.roleId);
+        if (canAssignRoles && !assignForm.roleId) {
+            toast.error("Select a role");
+            return;
+        }
+        if (assignForm.branchScopeMode === "SELECTED" && !assignForm.branchIds.length) {
+            toast.error("Select at least one branch");
+            return;
+        }
+        if (selectedRole?.roleKey === "CASHIER" && assignForm.branchIds.length !== 1) {
+            toast.error("Cashier accounts require exactly one branch");
             return;
         }
 
         try {
-            await usersAPI.assignBranch(selectedUser.id, {
-                branchId: Number(assignForm.branchId),
-            });
-            toast.success("Branch assigned");
+            if (canAssignRoles) {
+                await usersAPI.assignRole(selectedUser.id, {
+                    roleId: assignForm.roleId,
+                    branchScopeMode: assignForm.branchScopeMode,
+                    branchIds: assignForm.branchScopeMode === "ALL" ? [] : assignForm.branchIds.map(Number),
+                });
+            } else {
+                if (assignForm.branchIds.length !== 1) {
+                    toast.error("Choose exactly one branch when changing branch access only");
+                    return;
+                }
+                await usersAPI.assignBranch(selectedUser.id, { branchId: Number(assignForm.branchIds[0]) });
+            }
+            toast.success(canAssignRoles ? "Role and branch scope updated" : "Branch access updated");
             setAssignBranchOpen(false);
             fetchUsers();
         } catch (err) {
             console.error(err);
-            toast.error("Failed to assign branch");
+            toast.error(err?.response?.data?.message || "Failed to update role and branch scope");
         }
     };
 
@@ -232,7 +289,7 @@ const Users = () => {
                             : "bg-slate-100 text-slate-800"
                         }`}
                 >
-                    {u.role}
+                    {u.roleName || u.role}
                 </span>
             ),
         },
@@ -240,7 +297,11 @@ const Users = () => {
             header: "Branch",
             render: (u) => (
                 <span className="text-sm text-slate-700">
-                    {u.branchId ? branchNameById.get(Number(u.branchId)) || `Branch ${u.branchId}` : "-"}
+                    {u.branchScopeMode === "ALL"
+                        ? "All branches"
+                        : (u.branchIds || (u.branchId ? [u.branchId] : []))
+                            .map((id) => branchNameById.get(Number(id)) || `Branch ${id}`)
+                            .join(", ") || "Unassigned"}
                 </span>
             ),
         },
@@ -258,65 +319,40 @@ const Users = () => {
         {
             header: "Actions",
             render: (u) => {
-                const isAdminUser = u.role === "ADMIN";
-
+                const protectedAccount = u.roleKey === "OWNER" || u.id === user?.id;
                 return (
                     <div className="flex flex-wrap gap-2">
-                        {/* ✅ Enable/Disable */}
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={isAdminUser} // ✅ prevent disabling ADMIN
-                            onClick={() => toggleUserStatus(u)}
-                            title={isAdminUser ? "Admin cannot be disabled" : ""}
-                        >
-                            {u.enabled ? (
-                                <>
-                                    <ToggleRight size={16} className="mr-1" /> Disable
-                                </>
-                            ) : (
-                                <>
-                                    <ToggleLeft size={16} className="mr-1" /> Enable
-                                </>
-                            )}
-                        </Button>
-
-                        {/* ✅ Assign branch */}
-                        <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={isAdminUser} // ✅ prevent assigning branch to ADMIN
-                            onClick={() => openAssignBranch(u)}
-                            title={isAdminUser ? "Admin cannot be assigned to a branch" : ""}
-                        >
-                            <Shield size={16} className="mr-1" />
-                            Assign Branch
-                        </Button>
-
-                        {/* ✅ Reset password (allowed) */}
-                        <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => openReset(u)}
-                        >
-                            <KeyRound size={16} className="mr-1" />
-                            Reset Password
-                        </Button>
+                        {canManageStatus && !protectedAccount && (
+                            <Button size="sm" variant="outline" onClick={() => toggleUserStatus(u)}>
+                                {u.enabled ? <><ToggleRight size={16} className="mr-1" /> Disable</>
+                                    : <><ToggleLeft size={16} className="mr-1" /> Enable</>}
+                            </Button>
+                        )}
+                        {(canAssignRoles || canAssignBranches) && !protectedAccount && (
+                            <Button size="sm" variant="secondary" onClick={() => openAssignBranch(u)}>
+                                <Shield size={16} className="mr-1" /> Role & Branches
+                            </Button>
+                        )}
+                        {canResetPassword && !protectedAccount && (
+                            <Button size="sm" variant="secondary" onClick={() => openReset(u)}>
+                                <KeyRound size={16} className="mr-1" /> Reset Password
+                            </Button>
+                        )}
                     </div>
                 );
             },
         },
     ];
 
-    // ---------- Non Admin ----------
-    if (!isAdmin) {
+    // ---------- Permission gate ----------
+    if (!canReadUsers) {
         return (
             <div className="page-enter space-y-6">
                 <h1 className="text-3xl font-bold text-slate-800">User Management</h1>
                 <Card className="ops-alert-card" style={{ animationDelay: "70ms" }}>
                     <div className="p-4 bg-warning-soft border border-warning-border rounded-lg">
                         <p className="text-sm text-warning">
-                            ⚠️ Only ADMIN can access this page.
+                            You do not have permission to view staff accounts.
                         </p>
                     </div>
                 </Card>
@@ -328,11 +364,29 @@ const Users = () => {
         <div className="page-enter space-y-6">
             <div className="page-section-enter flex items-center justify-between gap-4" style={{ animationDelay: "40ms" }}>
                 <h1 className="text-3xl font-bold text-slate-800">User Management</h1>
-                <Button onClick={() => setCreateOpen(true)}>
-                    <UserPlus size={18} className="mr-2" />
-                    Add User
-                </Button>
+                {canCreateUsers && (
+                    <Button disabled={!accountUsage || accountUsage.remaining === 0} onClick={() => setCreateOpen(true)}>
+                        <UserPlus size={18} className="mr-2" />
+                        Add User
+                    </Button>
+                )}
             </div>
+
+            {canCreateUsers && (
+                <Card className="admin-panel-card" style={{ animationDelay: "70ms" }}>
+                    <div className="flex items-center justify-between gap-3">
+                        <div>
+                            <p className="text-sm font-medium text-slate-700">Tenant accounts</p>
+                            <p className="text-xs text-slate-500">
+                                {accountUsage ? "Disabled accounts count toward the limit." : "Account management is paused until tenant authorization is ready."}
+                            </p>
+                        </div>
+                        <p className="text-lg font-semibold text-slate-800">
+                            {accountUsage ? `${accountUsage.currentCount} / ${accountUsage.limit}` : "Unavailable"}
+                        </p>
+                    </div>
+                </Card>
+            )}
 
             <Card className="admin-panel-card" style={{ animationDelay: "90ms" }}>
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
@@ -404,29 +458,53 @@ const Users = () => {
                     <div>
                         <label className="text-sm font-medium text-slate-700">Role</label>
                         <CustomSelect
-                            value={createForm.role}
-                            onChange={(value) => setCreateForm({ ...createForm, role: value })}
+                            value={createForm.roleId}
+                            onChange={(value) => {
+                                const role = assignableRoles.find((option) => option.roleId === value);
+                                setCreateForm({
+                                    ...createForm,
+                                    roleId: value,
+                                    branchScopeMode: role?.roleKey === "CASHIER" ? "SELECTED" : createForm.branchScopeMode,
+                                    branchIds: role?.roleKey === "CASHIER" ? createForm.branchIds.slice(0, 1) : createForm.branchIds,
+                                });
+                            }}
                             options={userRoleOptions}
                             valueKey="value"
                             labelKey="label"
+                            placeholder="Select role"
                             className="mt-1"
                             buttonClassName="input"
                         />
                     </div>
 
                     <div>
-                        <label className="text-sm font-medium text-slate-700">Branch</label>
-                        <CustomSelect
-                            value={createForm.branchId}
-                            onChange={(value) => setCreateForm({ ...createForm, branchId: value })}
-                            options={branchOptions}
-                            valueKey="value"
-                            labelKey="label"
-                            placeholder="Select branch"
-                            className="mt-1"
-                            buttonClassName="input"
-                        />
+                        <label className="text-sm font-medium text-slate-700">Branch scope</label>
+                        <select className="input mt-1" value={createForm.branchScopeMode}
+                            disabled={!user?.authorization?.owner}
+                            onChange={(event) => setCreateForm({ ...createForm, branchScopeMode: event.target.value })}>
+                            <option value="SELECTED">Selected branches</option>
+                            {user?.authorization?.owner && <option value="ALL">All branches</option>}
+                        </select>
                     </div>
+                    {createForm.branchScopeMode === "SELECTED" && (
+                        <fieldset className="md:col-span-2 space-y-2">
+                            <legend className="text-sm font-medium text-slate-700">Branches</legend>
+                            {branchOptions.map((branch) => (
+                                <label key={branch.value} className="flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" checked={createForm.branchIds.includes(branch.value)}
+                                        onChange={(event) => {
+                                            const checked = event.target.checked;
+                                            const role = assignableRoles.find((option) => option.roleId === createForm.roleId);
+                                            const ids = checked
+                                                ? [...createForm.branchIds, branch.value]
+                                                : createForm.branchIds.filter((id) => id !== branch.value);
+                                            setCreateForm({ ...createForm, branchIds: role?.roleKey === "CASHIER" ? ids.slice(-1) : ids });
+                                        }} />
+                                    {branch.label}
+                                </label>
+                            ))}
+                        </fieldset>
+                    )}
                 </div>
 
                 <div className="flex justify-end gap-2 mt-4">
@@ -441,31 +519,49 @@ const Users = () => {
                 </p>
             </SharedModal>
 
-            {/* Assign Branch Modal */}
-            <SharedModal
-                isOpen={assignBranchOpen}
-                onClose={() => setAssignBranchOpen(false)}
-                title={`Assign Branch - ${selectedUser?.username || ""}`}
-            >
-                <div>
-                    <label className="text-sm font-medium text-slate-700">Branch</label>
-                    <CustomSelect
-                        value={assignForm.branchId}
-                        onChange={(value) => setAssignForm({ branchId: value })}
-                        options={branchOptions}
-                        valueKey="value"
-                        labelKey="label"
-                        placeholder="Select branch"
-                        className="mt-1"
-                        buttonClassName="input"
-                    />
+            {/* Role and branch scope modal */}
+            <SharedModal isOpen={assignBranchOpen} onClose={() => setAssignBranchOpen(false)}
+                title={`Manage Access - ${selectedUser?.username || ""}`}>
+                <div className="space-y-4">
+                    {canAssignRoles && (
+                        <div>
+                            <label className="text-sm font-medium text-slate-700">Role</label>
+                            <CustomSelect value={assignForm.roleId}
+                                onChange={(value) => setAssignForm({ ...assignForm, roleId: value })}
+                                options={userRoleOptions} valueKey="value" labelKey="label"
+                                placeholder="Select role" className="mt-1" buttonClassName="input" />
+                        </div>
+                    )}
+                    {canAssignBranches && (
+                        <>
+                            <div>
+                                <label className="text-sm font-medium text-slate-700">Branch scope</label>
+                                <select className="input mt-1" value={assignForm.branchScopeMode}
+                                    disabled={!user?.authorization?.owner}
+                                    onChange={(event) => setAssignForm({ ...assignForm, branchScopeMode: event.target.value })}>
+                                    <option value="SELECTED">Selected branches</option>
+                                    {user?.authorization?.owner && <option value="ALL">All branches</option>}
+                                </select>
+                            </div>
+                            {assignForm.branchScopeMode === "SELECTED" && branchOptions.map((branch) => (
+                                <label key={branch.value} className="flex items-center gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" checked={assignForm.branchIds.map(String).includes(branch.value)}
+                                        onChange={(event) => {
+                                            const checked = event.target.checked;
+                                            const ids = assignForm.branchIds.map(String);
+                                            const next = checked ? [...ids, branch.value] : ids.filter((id) => id !== branch.value);
+                                            const role = assignableRoles.find((option) => option.roleId === assignForm.roleId);
+                                            setAssignForm({ ...assignForm, branchIds: (!canAssignRoles || role?.roleKey === "CASHIER") ? next.slice(-1) : next });
+                                        }} />
+                                    {branch.label}
+                                </label>
+                            ))}
+                        </>
+                    )}
                 </div>
-
                 <div className="flex justify-end gap-2 mt-4">
-                    <Button variant="secondary" onClick={() => setAssignBranchOpen(false)}>
-                        Cancel
-                    </Button>
-                    <Button onClick={handleAssignBranch}>Assign</Button>
+                    <Button variant="secondary" onClick={() => setAssignBranchOpen(false)}>Cancel</Button>
+                    <Button onClick={handleAssignBranch}>Save</Button>
                 </div>
             </SharedModal>
 
