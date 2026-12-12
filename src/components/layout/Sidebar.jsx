@@ -1337,6 +1337,7 @@ return (
               const canSeeStockMenu =
                 hasPermission(user, "VIEW_STOCK") ||
                 hasPermission(user, "ADJUST_STOCK") ||
+                hasPermission(user, "PROCESS_STOCK") ||
                 hasPermission(user, "TRANSFER_STOCK");
 
               if (!canSeeStockMenu) return null;
@@ -1388,7 +1389,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(user, "ADJUST_STOCK") && (
+                      {hasPermission(user, "PROCESS_STOCK") && canOpenPath("/stock/processing") !== false && (
                         <NavLink
                           to="/stock/processing"
                           className={({ isActive }) =>

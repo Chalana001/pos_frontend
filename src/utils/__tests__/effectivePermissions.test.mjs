@@ -46,6 +46,15 @@ test("stock adjustment and transfer controls require their effective grants", ()
   }, "TRANSFER_STOCK"), false);
 });
 
+test("stock processing is independent of stock adjustment grants", () => {
+  assert.equal(hasPermission("MANAGER", "PROCESS_STOCK"), true);
+  assert.equal(hasPermission("CASHIER", "PROCESS_STOCK"), false);
+  const operator = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["inventory.process"] } };
+  assert.equal(hasPermission(operator, "PROCESS_STOCK"), true);
+  assert.equal(hasPermission(operator, "ADJUST_STOCK"), false);
+  assert.equal(hasPermission({ role: "MANAGER", authorization: { effectivePermissionKeys: ["inventory.stock.adjust"] } }, "PROCESS_STOCK"), false);
+});
+
 test("sales return reads and processing use separate effective grants", () => {
   assert.equal(hasPermission("CASHIER", "VIEW_RETURNS"), true);
   assert.equal(hasPermission("CASHIER", "PROCESS_RETURNS"), false);

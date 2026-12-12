@@ -54,6 +54,7 @@ export const PERMISSIONS = {
   VIEW_STOCK: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   ADJUST_STOCK: [ROLES.MANAGER, ROLES.ADMIN],
   TRANSFER_STOCK: [ROLES.MANAGER, ROLES.ADMIN],
+  PROCESS_STOCK: [ROLES.MANAGER, ROLES.ADMIN],
 
   // --- Purchases ---
   VIEW_PURCHASES: [ROLES.MANAGER, ROLES.ADMIN],
@@ -121,6 +122,7 @@ const BACKEND_PERMISSION_KEY = {
   VIEW_STOCK: 'inventory.stock.read',
   ADJUST_STOCK: 'inventory.stock.adjust',
   TRANSFER_STOCK: 'inventory.transfer',
+  PROCESS_STOCK: 'inventory.process',
   VIEW_PURCHASES: 'purchasing.purchase.read',
   NEW_PURCHASE: 'purchasing.purchase.manage',
   AMEND_PURCHASE: 'purchasing.purchase.manage',
