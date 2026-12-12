@@ -15,6 +15,7 @@ import { printerAgentAPI } from "../api/printerAgent.api";
 import { useSearchOnType } from "../hooks/useSearchOnType";
 import { useBranch } from "../context/BranchContext";
 import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../utils/permissions";
 import { DEFAULT_BARCODE_LABEL_SETTINGS, normalizeBarcodeLabelSettings } from "../utils/barcodeLabelSettings";
 import { buildBarcodePrintHtml } from "../utils/buildBarcodePrintHtml";
 import { BRAND_NAME_UPPER } from "../utils/branding";
@@ -23,6 +24,7 @@ import ResizableSplit from "../components/common/ResizableSplit";
 const BarcodePrintPage = () => {
   const { user } = useAuth();
   const { selectedBranchId } = useBranch();
+  const canReadBarcodeSettings = hasPermission(user, "VIEW_ITEMS") || hasPermission(user, "MANAGE_BARCODE_LABEL_SETTINGS");
   const shopName = user?.shopName || BRAND_NAME_UPPER;
   const printContainerRef = useRef(null);
 
@@ -42,7 +44,7 @@ const BarcodePrintPage = () => {
   // Branch-wise barcode label design (falls back to defaults for "All Branches" / offline)
   useEffect(() => {
     const branchId = Number(selectedBranchId);
-    if (!branchId) {
+    if (!branchId || !canReadBarcodeSettings) {
       setLabelSettings(DEFAULT_BARCODE_LABEL_SETTINGS);
       return;
     }
@@ -61,7 +63,7 @@ const BarcodePrintPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedBranchId]);
+  }, [canReadBarcodeSettings, selectedBranchId]);
 
   // 1. Live API Call: අලුත්ම Items ටික ගැනීම (Limit එකත් එක්ක)
   const loadRecentItems = async (limitToFetch) => {

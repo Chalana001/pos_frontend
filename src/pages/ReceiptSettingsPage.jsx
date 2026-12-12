@@ -14,6 +14,7 @@ import { useBranch } from '../context/BranchContext';
 import { useAuth } from '../context/AuthContext';
 import { useAppConfiguration } from '../context/AppConfigurationContext';
 import { hasPlanFeature } from '../utils/subscriptionFeatures';
+import { hasPermission } from '../utils/permissions';
 import {
   getReceiptSettingsDefaults,
   normalizeReceiptSettings,
@@ -372,7 +373,8 @@ const ReceiptSettingsPage = () => {
 
   const [activeTemplate, setActiveTemplate] = useState(PRINT_TEMPLATE_TYPES.THERMAL);
   const isBarcodeTab = activeTemplate === BARCODE_TAB;
-  const barcodeFeatureEnabled = hasPlanFeature(user?.planName, 'BARCODE_PRINT');
+  const canManageBarcodeSettings = hasPermission(user, 'MANAGE_BARCODE_LABEL_SETTINGS');
+  const barcodeFeatureEnabled = hasPlanFeature(user?.planName, 'BARCODE_PRINT') && canManageBarcodeSettings;
   const [form, setForm] = useState(getReceiptSettingsDefaults(PRINT_TEMPLATE_TYPES.THERMAL));
   // templateLines: the live array for the line-by-line editor (Thermal only)
   const [templateLines, setTemplateLines] = useState(null); // null = not yet initialised
