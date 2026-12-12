@@ -46,6 +46,18 @@ test("stock adjustment and transfer controls require their effective grants", ()
   }, "TRANSFER_STOCK"), false);
 });
 
+test("configuration and receipt management follow their own grants", () => {
+  const reader = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["settings.app.read"] } };
+  assert.equal(hasPermission(reader, "VIEW_APP_CONFIGURATION"), true);
+  assert.equal(hasPermission(reader, "MANAGE_APP_CONFIGURATION"), false);
+  const manager = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["settings.app.manage", "settings.receipt.manage"] } };
+  assert.equal(hasPermission(manager, "VIEW_APP_CONFIGURATION"), true);
+  assert.equal(hasPermission(manager, "MANAGE_RECEIPT_SETTINGS"), true);
+  assert.equal(hasPermission(manager, "MANAGE_BRANCHES"), false);
+  assert.equal(hasPermission("MANAGER", "MANAGE_RECEIPT_SETTINGS"), true);
+  assert.equal(hasPermission("CASHIER", "MANAGE_RECEIPT_SETTINGS"), false);
+});
+
 test("stock processing is independent of stock adjustment grants", () => {
   assert.equal(hasPermission("MANAGER", "PROCESS_STOCK"), true);
   assert.equal(hasPermission("CASHIER", "PROCESS_STOCK"), false);

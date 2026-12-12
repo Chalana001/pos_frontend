@@ -772,6 +772,7 @@ return (
             if (item.type === "dropdown-configuration") {
               const canSeeConfigurationMenu =
                 hasPermission(user, "MANAGE_APP_CONFIGURATION") ||
+                hasPermission(user, "MANAGE_RECEIPT_SETTINGS") ||
                 hasPermission(user, "MANAGE_BRANCHES") ||
                 hasPermission(user, "MANAGE_USERS") ||
                 hasPermission(user, "roles.read") ||
@@ -850,7 +851,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(user, "MANAGE_BRANCHES") && (
+                      {hasPermission(user, "MANAGE_RECEIPT_SETTINGS") && (
                         <NavLink
                           to="/receipt-settings"
                           className={({ isActive }) =>

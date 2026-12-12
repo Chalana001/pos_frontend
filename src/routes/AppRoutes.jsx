@@ -225,7 +225,7 @@ const AppRoutes = () => {
         <Route path="settings/cash-denominations" element={<ProtectedRoute permission="MANAGE_APP_CONFIGURATION" requiresOnline>{withSuspense(<CashDenominationsSettingsPage />)}</ProtectedRoute>} />
         <Route path="branches" element={<ProtectedRoute permission="MANAGE_BRANCHES" requiresOnline>{withSuspense(<Branches />)}</ProtectedRoute>} />
         <Route path="dining-tables" element={<ProtectedRoute permission="MANAGE_BRANCHES" feature="DINING_TABLES" requiresOnline>{withSuspense(<DiningTablesPage />)}</ProtectedRoute>} />
-        <Route path="receipt-settings" element={<ProtectedRoute permission="MANAGE_BRANCHES" requiresOnline>{withSuspense(<ReceiptSettingsPage />)}</ProtectedRoute>} />
+        <Route path="receipt-settings" element={<ProtectedRoute permission="MANAGE_RECEIPT_SETTINGS" requiresOnline>{withSuspense(<ReceiptSettingsPage />)}</ProtectedRoute>} />
         <Route path="users" element={<ProtectedRoute permission="MANAGE_USERS" feature="USER_MANAGEMENT" requiresOnline>{withSuspense(<Users />)}</ProtectedRoute>} />
         <Route path="roles" element={<ProtectedRoute permission="roles.read" requiresOnline>{withSuspense(<Roles />)}</ProtectedRoute>} />
         <Route path="settings/payment-methods" element={<ProtectedRoute permission="MANAGE_PAYMENT_METHODS" requiresOnline>{withSuspense(<PaymentMethodsSettingsPage />)}</ProtectedRoute>} />

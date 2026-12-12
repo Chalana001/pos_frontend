@@ -11,6 +11,7 @@ import { appConfigurationAPI } from '../api/appConfiguration.api';
 import { useAppConfiguration } from '../context/AppConfigurationContext';
 import { useAuth } from '../context/AuthContext';
 import { useBranch } from '../context/BranchContext';
+import { hasPermission } from '../utils/permissions';
 import { useAnimationLevel } from '../hooks/useAnimationLevel';
 import { ANIMATION_LEVELS } from '../utils/animationPreferences';
 import { THEMES } from '../utils/themePreference';
@@ -137,7 +138,7 @@ const AppConfigurationPage = () => {
     () => branches.find((branch) => Number(branch.id) === Number(activeBranchId || selectedBranchId)) || null,
     [activeBranchId, branches, selectedBranchId]
   );
-  const branchSelectionRequired = user?.role === 'ADMIN' && !activeBranchId;
+  const branchSelectionRequired = !activeBranchId;
 
   const quickLinks = useMemo(() => [
     {
@@ -145,21 +146,21 @@ const AppConfigurationPage = () => {
       description: 'Create branches, logos, and branch contact details.',
       path: '/branches',
       icon: Building2,
-      visible: user?.role === 'ADMIN',
+      visible: hasPermission(user, 'MANAGE_BRANCHES'),
     },
     {
       label: 'User Management',
       description: 'Add users, reset passwords, and assign branches.',
       path: '/users',
       icon: Users,
-      visible: user?.role === 'ADMIN' && hasPlanFeature(user?.planName, 'USER_MANAGEMENT'),
+      visible: hasPermission(user, 'MANAGE_USERS') && hasPlanFeature(user?.planName, 'USER_MANAGEMENT'),
     },
     {
       label: 'Receipt Design',
       description: 'Thermal, KOT, and full invoice print layout settings.',
       path: '/receipt-settings',
       icon: FileText,
-      visible: user?.role === 'ADMIN',
+      visible: hasPermission(user, 'MANAGE_RECEIPT_SETTINGS'),
     },
     {
       label: 'Table Management',
@@ -185,7 +186,7 @@ const AppConfigurationPage = () => {
       icon: ReceiptText,
       visible: hasPlanFeature(user?.planName, 'FINANCIALS'),
     },
-  ].filter((link) => link.visible), [configuration.tableManagementEnabled, user?.planName, user?.role]);
+  ].filter((link) => link.visible), [configuration.tableManagementEnabled, user]);
 
   const updateField = (key, checked) => {
     setForm((prev) => {

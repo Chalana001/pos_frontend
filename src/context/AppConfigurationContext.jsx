@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 import { appConfigurationAPI } from '../api/appConfiguration.api';
+import { hasPermission } from '../utils/permissions';
 import { DEFAULT_SCALE_BARCODE_CONFIG, normalizeScaleBarcodeConfig } from '../utils/scaleBarcode';
 import { useAuth } from './AuthContext';
 import { useBranch } from './BranchContext';
@@ -79,6 +80,7 @@ const readCachedConfigurationForBranch = (branchId) => {
 export const AppConfigurationProvider = ({ children }) => {
   const { user, isAuthenticated, hasOnlineSession, isOnline } = useAuth();
   const { selectedBranchId } = useBranch();
+  const canReadConfiguration = hasPermission(user, 'VIEW_APP_CONFIGURATION');
   const activeBranchId = useMemo(() => {
     if (selectedBranchId && Number(selectedBranchId) > 0) return Number(selectedBranchId);
     return user?.branchId ? Number(user.branchId) : null;
@@ -98,7 +100,7 @@ export const AppConfigurationProvider = ({ children }) => {
   }, [activeBranchId]);
 
   const refreshConfiguration = useCallback(async () => {
-    if (!isAuthenticated || !hasOnlineSession || !isOnline) {
+    if (!isAuthenticated || !hasOnlineSession || !isOnline || !canReadConfiguration) {
       return null;
     }
 
@@ -109,7 +111,7 @@ export const AppConfigurationProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [activeBranchId, hasOnlineSession, isAuthenticated, isOnline, persistConfiguration]);
+  }, [activeBranchId, canReadConfiguration, hasOnlineSession, isAuthenticated, isOnline, persistConfiguration]);
 
   useEffect(() => {
     refreshConfiguration().catch(() => {
@@ -118,7 +120,7 @@ export const AppConfigurationProvider = ({ children }) => {
   }, [refreshConfiguration]);
 
   const saveConfiguration = useCallback(async (nextConfiguration) => {
-    if (user?.role === 'ADMIN' && !activeBranchId) {
+    if (!activeBranchId) {
       throw new Error('Select a branch before saving app configuration');
     }
     const payload = normalizeConfiguration(nextConfiguration);
@@ -127,7 +129,7 @@ export const AppConfigurationProvider = ({ children }) => {
       ...payload,
       ...(response.data || {}),
     }, activeBranchId);
-  }, [activeBranchId, persistConfiguration, user?.role]);
+  }, [activeBranchId, persistConfiguration]);
 
   const value = useMemo(() => ({
     configuration,

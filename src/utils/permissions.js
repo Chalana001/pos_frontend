@@ -81,7 +81,9 @@ export const PERMISSIONS = {
   MANAGE_BANK_ACCOUNTS: [ROLES.MANAGER, ROLES.ADMIN],
   
   // --- Administration ---
+  VIEW_APP_CONFIGURATION: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   MANAGE_APP_CONFIGURATION: [ROLES.MANAGER, ROLES.ADMIN],
+  MANAGE_RECEIPT_SETTINGS: [ROLES.MANAGER, ROLES.ADMIN],
   MANAGE_BRANCHES: [ROLES.ADMIN],
   MANAGE_USERS: [ROLES.ADMIN],
   MANAGE_PAYMENT_METHODS: [ROLES.MANAGER, ROLES.ADMIN],
@@ -133,7 +135,9 @@ const BACKEND_PERMISSION_KEY = {
   MANAGE_BRANCH_SHIFTS: 'operations.shifts.manage',
   RECORD_EXPENSES: 'finance.expenses.record',
   MANAGE_BANK_ACCOUNTS: 'finance.bank-accounts.manage',
+  VIEW_APP_CONFIGURATION: ['settings.app.read', 'settings.app.manage'],
   MANAGE_APP_CONFIGURATION: 'settings.app.manage',
+  MANAGE_RECEIPT_SETTINGS: 'settings.receipt.manage',
   MANAGE_BRANCHES: 'branches.manage',
   MANAGE_USERS: 'users.read',
   MANAGE_PAYMENT_METHODS: 'settings.payment-methods.manage',
