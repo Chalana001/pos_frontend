@@ -9,7 +9,7 @@ import Button from "../components/common/Button";
 import CustomSelect from "../components/common/CustomSelect";
 import Modal from "../components/common/Modal";
 import PurchaseA4Print from "../components/purchase/PurchaseA4Print";
-import { useAuth } from "../context/AuthContext"; 
+import { useAuth } from "../context/AuthContext";
 import {
   ArrowLeft, Printer, Calendar, FileText,
   Truck, ChevronDown, ChevronUp, MapPin, Package, Ban, Wallet, RotateCcw, Barcode, RefreshCw, Link2
@@ -199,13 +199,13 @@ const PurchaseDetailsPage = () => {
   if (!purchase) return <div className="p-10 text-center text-danger">Purchase record not found!</div>;
 
   const isCanceled = purchase.status === 'CANCELED';
-  const canCancel = user?.role !== 'CASHIER' && !isCanceled;
+  const canCancel = hasPermission(user, "NEW_PURCHASE") && !isCanceled;
   const canProcessReturn =
     !isCanceled &&
-    hasPermission(user?.role, "PROCESS_PURCHASE_RETURNS") &&
+    hasPermission(user, "PROCESS_PURCHASE_RETURNS") &&
     hasPlanFeature(user?.planName, "PURCHASE_RETURNS");
   const purchaseDue = Number(purchase.dueAmount || 0);
-  const canPaySupplier = user?.role !== 'CASHIER' && !isCanceled && purchaseDue > 0;
+  const canPaySupplier = hasPermission(user, "NEW_PURCHASE") && !isCanceled && purchaseDue > 0;
 
   // Cancel & rebuild. The server decides whether it is possible and says why not, because
   // every reason is server-side state, has any of this stock moved, is the drawer shift
@@ -213,7 +213,7 @@ const PurchaseDetailsPage = () => {
   // ends up re-typing forty lines only to be told the original cannot be voided.
   const amendModuleOn = hasModule("PURCHASES_AMEND") !== false;
   const showRebuild =
-    !isCanceled && amendModuleOn && hasPermission(user?.role, "AMEND_PURCHASE");
+    !isCanceled && amendModuleOn && hasPermission(user, "AMEND_PURCHASE");
 
   // Both paths out of here, a plain cancel and a rebuild, void this bill, and the server
   // answers for them with one and the same check. So a reason that blocks one blocks the

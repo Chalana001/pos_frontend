@@ -300,14 +300,14 @@ const Sidebar = ({ isOpen, setIsOpen, isDesktopCollapsed, setIsDesktopCollapsed 
       name: "Expenses",
       icon: ExpensesIcon,
       path: "/expenses",
-      permission: "RECORD_EXPENSES",
+      permission: "VIEW_EXPENSES",
       type: "dropdown-expenses",
     },
     {
       name: "Cash Drops",
       icon: CashDropsIcon,
       path: "/cash-drops",
-      permission: "RECORD_EXPENSES",
+      permission: "VIEW_CASH_DROPS",
       type: "dropdown-cashdrops",
     },
     {
@@ -1238,7 +1238,7 @@ return (
             // ✅ Stock dropdown
             // =========================
             if (item.type === "dropdown-expenses") {
-              if (!hasPermission(user, "RECORD_EXPENSES") || !canUseFeature("FINANCIALS")) return null;
+              if (!hasPermission(user, "VIEW_EXPENSES") || !canUseFeature("FINANCIALS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>

@@ -59,6 +59,9 @@ export const PERMISSIONS = {
   // --- Purchases ---
   VIEW_PURCHASES: [ROLES.MANAGER, ROLES.ADMIN],
   NEW_PURCHASE: [ROLES.MANAGER, ROLES.ADMIN],
+  CANCEL_PURCHASES: [ROLES.MANAGER, ROLES.ADMIN],
+  VIEW_PURCHASE_RETURNS: [ROLES.MANAGER, ROLES.ADMIN],
+  PAY_SUPPLIERS: [ROLES.MANAGER, ROLES.ADMIN],
   // Cancel-and-rebuild does the work of a cancel plus a create, so it is held by exactly
   // the roles that hold both. Must stay in step with PurchaseController's @PreAuthorize on
   // /purchases/{id}/replace, or the button renders and then 403s.
@@ -84,7 +87,6 @@ export const PERMISSIONS = {
   RECORD_CASH_DROPS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   VIEW_CASH_DROPS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
   FILTER_CASH_DROPS_BY_USER: [ROLES.MANAGER, ROLES.ADMIN],
-  RECORD_CASH_DROPS_OUTSIDE_SHIFT: [ROLES.MANAGER, ROLES.ADMIN],
   RECORD_OUTSIDE_SHIFT_CASH_DROPS: [ROLES.MANAGER, ROLES.ADMIN],
   MANAGE_BANK_ACCOUNTS: [ROLES.MANAGER, ROLES.ADMIN],
   
