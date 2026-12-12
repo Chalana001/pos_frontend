@@ -185,7 +185,7 @@ const AppRoutes = () => {
         <Route path="stock/item/:id" element={<ProtectedRoute permission="VIEW_STOCK" feature="STOCK_LEVELS" requiresOnline>{withSuspense(<StockItemDetailsPage />)}</ProtectedRoute>} />
         <Route path="stock/adjustments" element={<ProtectedRoute permission="ADJUST_STOCK" feature="STOCK_LEVELS" requiresOnline>{withSuspense(<StockAdjustments />)}</ProtectedRoute>} />
         <Route path="stock/transfers" element={<ProtectedRoute permission="TRANSFER_STOCK" feature="STOCK_TRANSFERS" requiresOnline>{withSuspense(<StockTransfers />)}</ProtectedRoute>} />
-        <Route path="stock-transfers/details/:transferNo" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<StockTransferDetailsPage />)}</ProtectedRoute>} />
+        <Route path="stock-transfers/details/:transferNo" element={<ProtectedRoute permission="TRANSFER_STOCK" feature="STOCK_TRANSFERS" requiresOnline>{withSuspense(<StockTransferDetailsPage />)}</ProtectedRoute>} />
         <Route path="stock/processing" element={<ProtectedRoute permission="ADJUST_STOCK" feature="STOCK_LEVELS" requiresOnline>{withSuspense(<StockProcessingPage />)}</ProtectedRoute>} />
 
         <Route path="purchases" element={<ProtectedRoute permission="VIEW_PURCHASES" feature="PURCHASES" requiresOnline>{withSuspense(<Purchases />)}</ProtectedRoute>} />

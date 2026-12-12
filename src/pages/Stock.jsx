@@ -8,8 +8,10 @@ import { itemsAPI } from "../api/items.api";
 import { categoriesAPI } from "../api/categories.api";
 import api from '../api/axios';
 
+import { useAuth } from "../context/AuthContext";
 import { useBranch } from "../context/BranchContext";
 import { useAppConfiguration } from "../context/AppConfigurationContext";
+import { hasPermission } from "../utils/permissions";
 import { ADJUSTMENT_TYPES, ItemType } from "../utils/constants";
 import { formatCurrency } from "../utils/formatters";
 import {
@@ -88,9 +90,11 @@ const expiryStatusOptions = [
 const Stock = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
   const { selectedBranchId } = useBranch();
   const { configuration } = useAppConfiguration();
   const singleCategoryMode = configuration?.categoryMode === "SINGLE_CATEGORY";
+  const canTransferStock = hasPermission(user, "TRANSFER_STOCK");
 
   const [stockItems, setStockItems] = useState([]);
   const [totalItems, setTotalItems] = useState(0);
@@ -488,23 +492,25 @@ const Stock = () => {
             >
               <Settings2 size={16} /> Adjust
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenTransfer(item);
-              }}
-              className="flex items-center gap-1 text-info hover:text-info bg-info-soft hover:bg-info-soft border-none"
-              disabled={getDisplayQty(item) <= 0}
-            >
-              <ArrowRightLeft size={16} /> Transfer
-            </Button>
+            {canTransferStock && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenTransfer(item);
+                }}
+                className="flex items-center gap-1 text-info hover:text-info bg-info-soft hover:bg-info-soft border-none"
+                disabled={getDisplayQty(item) <= 0}
+              >
+                <ArrowRightLeft size={16} /> Transfer
+              </Button>
+            )}
           </div>
         ),
       },
     ],
-    [selectedBranchId, singleCategoryMode]
+    [canTransferStock, selectedBranchId, singleCategoryMode]
   );
 
   const batchOptions = itemBatches.map((batch) => ({
