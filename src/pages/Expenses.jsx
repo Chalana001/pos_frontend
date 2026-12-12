@@ -7,6 +7,7 @@ import { usersAPI } from "../api/users.api";
 import { useAuth } from "../context/AuthContext";
 import { useBranch } from "../context/BranchContext";
 import { useShift } from "../context/ShiftContext";
+import { hasPermission } from "../utils/permissions";
 import { formatCurrency, formatDateTime, getLocalDateString } from "../utils/formatters";
 import Card from "../components/common/Card";
 import Button from "../components/common/Button";
@@ -30,8 +31,12 @@ const Expenses = () => {
   const { selectedBranchId } = useBranch();
   const { activeShift, refreshShift } = useShift();
 
-  const isCashier = user?.role === "CASHIER";
-  const isAdminOrManager = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const canViewExpenses = hasPermission(user, "VIEW_EXPENSES");
+  const canViewExpenseTypes = hasPermission(user, "VIEW_EXPENSE_TYPES");
+  const isCashier = user?.authorization?.roleKey === "CASHIER"
+    || (!user?.authorization?.effectivePermissionKeys && user?.role === "CASHIER");
+  const canToggleDrawerExpense = hasPermission(user, "VIEW_APP_CONFIGURATION");
+  const canFilterExpensesByUser = hasPermission(user, "VIEW_CASH_DROPS");
   const hasActiveShift = Array.isArray(activeShift) ? activeShift.length > 0 : !!activeShift;
 
   const today = getLocalDateString();
@@ -84,13 +89,14 @@ const Expenses = () => {
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBranchId, user?.role, search, startDate, endDate, categoryFilter, cashierId, page]);
+  }, [canViewExpenses, selectedBranchId, search, startDate, endDate, categoryFilter, cashierId, page]);
 
   useEffect(() => {
     setPageInput(String(page + 1));
   }, [page]);
 
   useEffect(() => {
+    if (!canViewExpenseTypes) return;
     const loadExpenseTypes = async () => {
       try {
         const [allResponse, activeResponse] = await Promise.all([
@@ -116,11 +122,11 @@ const Expenses = () => {
     };
 
     loadExpenseTypes();
-  }, []);
+  }, [canViewExpenseTypes]);
 
   useEffect(() => {
     const loadCashiers = async () => {
-      if (!isAdminOrManager) return;
+      if (!canViewExpenses) return;
 
       const allOption = { value: "ALL", label: "All Users" };
       try {
@@ -144,12 +150,12 @@ const Expenses = () => {
 
     loadCashiers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdminOrManager, selectedBranchId, user?.branchId]);
+  }, [canViewExpenses, selectedBranchId, user?.branchId]);
 
   const fetchExpenses = async () => {
     setLoading(true);
     try {
-      const branchId = isCashier ? user?.branchId : selectedBranchId;
+      const branchId = selectedBranchId || user?.branchId || 0;
       const response = await expensesAPI.getAll({
         branchId: branchId || 0,
         from: toLocalDateTimeParam(startDate),
@@ -210,7 +216,7 @@ const Expenses = () => {
       return;
     }
 
-    const branchId = isCashier ? user?.branchId : selectedBranchId;
+    const branchId = selectedBranchId || user?.branchId || 0;
     if (!branchId) {
       toast.error("Branch ID is missing");
       return;
@@ -224,9 +230,7 @@ const Expenses = () => {
         branchId,
       };
 
-      if (isAdminOrManager) {
-        payload.isFromDrawer = hasActiveShift ? formData.isFromDrawer : false;
-      }
+      payload.isFromDrawer = hasActiveShift ? formData.isFromDrawer : false;
 
       await expensesAPI.create(payload);
 
@@ -372,7 +376,7 @@ const Expenses = () => {
                 />
               </div>
 
-              {isAdminOrManager && (
+              {canFilterExpensesByUser && (
                 <div className="col-span-1">
                   <CustomSelect
                     value={cashierId}
@@ -420,7 +424,7 @@ const Expenses = () => {
 
       <Modal isOpen={showModal} onClose={handleCloseModal} title="Record Expense">
         <form onSubmit={handleSubmit} className="space-y-4">
-          {isAdminOrManager && hasActiveShift && (
+          {canToggleDrawerExpense && hasActiveShift && (
             <div className="page-section-enter flex items-center gap-2 rounded-lg border border-slate-200 bg-accent-soft p-3" style={{ animationDelay: "60ms" }}>
               <input
                 type="checkbox"

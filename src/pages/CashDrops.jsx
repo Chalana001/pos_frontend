@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Landmark, Plus, Search, TrendingDown } from "lucide-react";
 import { cashDropsAPI } from "../api/cashDrops.api";
@@ -8,6 +8,7 @@ import { bankAccountsAPI } from "../api/bankAccounts.api";
 import { useAuth } from "../context/AuthContext";
 import { useBranch } from "../context/BranchContext";
 import { useShift } from "../context/ShiftContext";
+import { hasPermission } from "../utils/permissions";
 import { formatCurrency, formatDateTime, getLocalDateString } from "../utils/formatters";
 import Card from "../components/common/Card";
 import Button from "../components/common/Button";
@@ -29,10 +30,10 @@ const CashDrops = () => {
   const { selectedBranchId, branches } = useBranch();
   const { activeShift, refreshShift } = useShift();
 
-  const isAdmin = useMemo(
-    () => user?.role === "ADMIN" || user?.role === "MANAGER",
-    [user?.role]
-  );
+  const canReviewCashDrops = hasPermission(user, "VIEW_CASH_DROPS");
+  const canRecordCashDrops = hasPermission(user, "RECORD_CASH_DROPS");
+  const canRecordOutsideShiftDrop = hasPermission(user, "RECORD_OUTSIDE_SHIFT_CASH_DROPS");
+  const canFilterByCashier = hasPermission(user, "FILTER_CASH_DROPS_BY_USER");
 
   const currentShift = Array.isArray(activeShift) ? activeShift[0] : activeShift;
   const hasOpenShift = currentShift?.status === "OPEN" || !!currentShift;
@@ -80,6 +81,7 @@ const CashDrops = () => {
   const branchOptions = (branches || []).filter((branch) => branch.id > 0);
 
   useEffect(() => {
+    if (!canReviewCashDrops) return undefined;
     const timer = setTimeout(() => {
       fetchCashDrops();
       fetchSummary();
@@ -87,20 +89,21 @@ const CashDrops = () => {
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBranchId, user?.role, search, startDate, endDate, cashierId, page]);
+  }, [canReviewCashDrops, selectedBranchId, search, startDate, endDate, cashierId, page]);
 
   // Deliberately its own effect, with its own params, "Today's Drop" stays
   // pinned to today regardless of whatever date range the table above is
   // filtered to, so it's a stable reference point rather than something that
   // silently changes meaning when someone adjusts the date filter.
   useEffect(() => {
+    if (!canReviewCashDrops) return undefined;
     const timer = setTimeout(() => {
       fetchTodayTotal();
     }, 300);
 
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBranchId, user?.role, cashierId]);
+  }, [canReviewCashDrops, selectedBranchId, cashierId]);
 
   useEffect(() => {
     setPageInput(String(page + 1));
@@ -125,7 +128,7 @@ const CashDrops = () => {
 
   useEffect(() => {
     const loadCashiers = async () => {
-      if (!isAdmin) {
+      if (!canReviewCashDrops) {
         return;
       }
 
@@ -151,10 +154,10 @@ const CashDrops = () => {
 
     loadCashiers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin, selectedBranchId, user?.branchId]);
+  }, [canReviewCashDrops, selectedBranchId, user?.branchId]);
 
   const buildQueryParams = (includePaging = true) => {
-    const branchId = user?.role === "CASHIER" ? user?.branchId : selectedBranchId;
+    const branchId = selectedBranchId || user?.branchId || 0;
     const params = {
       branchId: branchId || 0,
       from: toLocalDateTimeParam(startDate),
@@ -211,7 +214,7 @@ const CashDrops = () => {
   const fetchTodayTotal = async () => {
     setTodayTotalLoading(true);
     try {
-      const branchId = user?.role === "CASHIER" ? user?.branchId : selectedBranchId;
+      const branchId = selectedBranchId || user?.branchId || 0;
       const response = await cashDropsAPI.getSummary({
         branchId: branchId || 0,
         from: toLocalDateTimeParam(today),
@@ -275,11 +278,7 @@ const CashDrops = () => {
         bankAccountId: formData.bankAccountId ? Number(formData.bankAccountId) : undefined,
       };
 
-      if (isAdmin) {
-        await shiftsAPI.cashdropById(currentShift.id, payload);
-      } else {
-        await shiftsAPI.addCashDropMine(payload);
-      }
+      await shiftsAPI.addCashDropMine(payload);
 
       toast.success("Cash drop recorded successfully");
       handleCloseModal();
@@ -392,20 +391,22 @@ const CashDrops = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {isAdmin && (
+          {canRecordOutsideShiftDrop && (
             <Button variant="secondary" onClick={() => setShowOutsideModal(true)}>
               <Landmark size={20} className="mr-2" />
               Bank Deposit (Outside Shift)
             </Button>
           )}
-          <Button
-            onClick={() => setShowModal(true)}
-            disabled={!hasOpenShift}
-            className={!hasOpenShift ? "opacity-50 cursor-not-allowed" : ""}
-          >
-            <Plus size={20} className="mr-2" />
-            Record Drop
-          </Button>
+          {canRecordCashDrops && (
+            <Button
+              onClick={() => setShowModal(true)}
+              disabled={!hasOpenShift}
+              className={!hasOpenShift ? "opacity-50 cursor-not-allowed" : ""}
+            >
+              <Plus size={20} className="mr-2" />
+              Record Drop
+            </Button>
+          )}
         </div>
       </div>
 
@@ -463,8 +464,8 @@ const CashDrops = () => {
 
       <Card className="sales-panel-enter sales-panel-hover overflow-hidden p-0" style={{ animationDelay: "130ms" }}>
         <div className="inventory-filter-bar border-b border-slate-100 bg-slate-50/50 p-4" style={{ animationDelay: "170ms" }}>
-          <div className={`grid grid-cols-2 gap-3 min-[440px]:grid-cols-3 min-[620px]:grid-cols-4 ${isAdmin ? "xl:grid-cols-[minmax(240px,1fr)_160px_160px_220px_auto]" : "xl:grid-cols-[minmax(260px,1fr)_180px_180px_auto]"} xl:items-center`}>
-            <div className={`relative w-full col-span-full ${isAdmin ? "min-[620px]:col-span-2" : "min-[620px]:col-span-2"} min-[440px]:col-span-3 xl:col-span-1`}>
+          <div className={`grid grid-cols-2 gap-3 min-[440px]:grid-cols-3 min-[620px]:grid-cols-4 ${canFilterByCashier ? "xl:grid-cols-[minmax(240px,1fr)_160px_160px_220px_auto]" : "xl:grid-cols-[minmax(260px,1fr)_180px_180px_auto]"} xl:items-center`}>
+            <div className={`relative w-full col-span-full ${canFilterByCashier ? "min-[620px]:col-span-2" : "min-[620px]:col-span-2"} min-[440px]:col-span-3 xl:col-span-1`}>
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-600" size={20} />
               <input aria-label="Search reason..."
                 type="text"
@@ -501,7 +502,7 @@ const CashDrops = () => {
               />
             </div>
 
-            {isAdmin && (
+            {canFilterByCashier && (
               <div className="col-span-1">
                 <CustomSelect
                   value={cashierId}

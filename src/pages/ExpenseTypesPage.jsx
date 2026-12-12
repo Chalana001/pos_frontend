@@ -3,6 +3,8 @@ import { Pencil, Plus, ReceiptText, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { expenseTypesAPI } from "../api/expenseTypes.api";
+import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../utils/permissions";
 import Card from "../components/common/Card";
 import Button from "../components/common/Button";
 import LoadingSpinner from "../components/common/LoadingSpinner";
@@ -16,6 +18,10 @@ const INITIAL_FORM = {
 };
 
 const ExpenseTypesPage = () => {
+  const { user } = useAuth();
+  const canViewTypes = hasPermission(user, "VIEW_EXPENSE_TYPES");
+  const canManageTypes = hasPermission(user, "MANAGE_EXPENSE_TYPES")
+    || (!user?.authorization?.effectivePermissionKeys && user?.role === "CASHIER");
   const [expenseTypes, setExpenseTypes] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
@@ -23,8 +29,8 @@ const ExpenseTypesPage = () => {
   const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
-    loadExpenseTypes();
-  }, []);
+    if (canViewTypes) loadExpenseTypes();
+  }, [canViewTypes]);
 
   const loadExpenseTypes = async () => {
     try {
@@ -118,13 +124,14 @@ const ExpenseTypesPage = () => {
           className="admin-panel-card"
           title={form.id ? "Edit Expense Type" : "Add Expense Type"}
           style={{ animationDelay: "90ms" }}
-          action={form.id ? (
+          action={form.id && canManageTypes ? (
             <Button variant="secondary" size="sm" onClick={resetForm}>
               Cancel Edit
             </Button>
           ) : null}
         >
           <div className="space-y-4">
+            {canManageTypes && <>
             <div>
               <label htmlFor="expensetypespage-name" className="text-sm font-medium text-slate-700">Name</label>
               <input id="expensetypespage-name"
@@ -165,6 +172,8 @@ const ExpenseTypesPage = () => {
               <Plus size={16} className="mr-2" />
               {saving ? "Saving..." : form.id ? "Update Expense Type" : "Add Expense Type"}
             </Button>
+            </>}
+            {!canManageTypes && form.id && <p className="text-sm text-slate-500">Expense types are read-only for this account.</p>}
           </div>
         </Card>
 
@@ -219,7 +228,7 @@ const ExpenseTypesPage = () => {
                           {expenseType.usageCount || 0}
                         </td>
                         <td className="app-table-cell">
-                          <div className="flex justify-end gap-2">
+                          {canManageTypes && <div className="flex justify-end gap-2">
                             <button aria-label="Edit expense type"
                               type="button"
                               onClick={() => handleEdit(expenseType)}
@@ -238,7 +247,7 @@ const ExpenseTypesPage = () => {
                             >
                               <Trash2 size={16} />
                             </button>
-                          </div>
+                          </div>}
                         </td>
                       </tr>
                     ))

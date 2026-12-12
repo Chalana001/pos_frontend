@@ -78,6 +78,14 @@ export const PERMISSIONS = {
   
   // --- Expenses & Cash Drops ---
   RECORD_EXPENSES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  VIEW_EXPENSES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  VIEW_EXPENSE_TYPES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  MANAGE_EXPENSE_TYPES: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  RECORD_CASH_DROPS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  VIEW_CASH_DROPS: [ROLES.CASHIER, ROLES.MANAGER, ROLES.ADMIN],
+  FILTER_CASH_DROPS_BY_USER: [ROLES.MANAGER, ROLES.ADMIN],
+  RECORD_CASH_DROPS_OUTSIDE_SHIFT: [ROLES.MANAGER, ROLES.ADMIN],
+  RECORD_OUTSIDE_SHIFT_CASH_DROPS: [ROLES.MANAGER, ROLES.ADMIN],
   MANAGE_BANK_ACCOUNTS: [ROLES.MANAGER, ROLES.ADMIN],
   
   // --- Administration ---
@@ -135,7 +143,16 @@ const BACKEND_PERMISSION_KEY = {
   MANAGE_SHIFTS_HISTORY: 'operations.shifts.read',
   MANAGE_BRANCH_SHIFTS: 'operations.shifts.manage',
   RECORD_EXPENSES: 'finance.expenses.record',
-  MANAGE_BANK_ACCOUNTS: 'finance.bank-accounts.manage',
+  VIEW_EXPENSES: ['finance.expenses.read', 'finance.expenses.record'],
+  VIEW_EXPENSE_TYPES: ['finance.expense-types.read', 'finance.expense-types.manage'],
+  MANAGE_EXPENSE_TYPES: 'finance.expense-types.manage',
+  RECORD_CASH_DROPS: ['finance.cash-drops.record', 'finance.cash-drops.read'],
+  VIEW_CASH_DROPS: ['finance.cash-drops.read', 'finance.cash-drops.record'],
+  FILTER_CASH_DROPS_BY_USER: 'finance.cash-drops.read',
+  RECORD_CASH_DROPS_OUTSIDE_SHIFT: 'finance.cash-drops.outside-shift',
+  RECORD_OUTSIDE_SHIFT_CASH_DROPS: 'finance.cash-drops.outside-shift',
+  MANAGE_BANK_ACCOUNTS: ['finance.bank-accounts.manage', 'finance.cash-drops.record'],
+  ADMINISTER_BANK_ACCOUNTS: 'finance.bank-accounts.manage',
   VIEW_APP_CONFIGURATION: ['settings.app.read', 'settings.app.manage'],
   MANAGE_APP_CONFIGURATION: 'settings.app.manage',
   MANAGE_RECEIPT_SETTINGS: 'settings.receipt.manage',
