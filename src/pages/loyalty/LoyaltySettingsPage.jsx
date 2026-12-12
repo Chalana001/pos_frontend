@@ -21,7 +21,7 @@ const EMPTY_TIER = { name: "", minLifetimePoints: 0, earnMultiplier: 1, sortOrde
  */
 const LoyaltySettingsPage = () => {
   const { user } = useAuth();
-  const canEdit = hasPermission(user?.role, "MANAGE_LOYALTY_SETTINGS");
+  const canEdit = hasPermission(user, "MANAGE_LOYALTY_SETTINGS");
 
   const [settings, setSettings] = useState(null);
   const [tiers, setTiers] = useState([]);

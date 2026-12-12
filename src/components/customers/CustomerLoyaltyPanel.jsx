@@ -24,7 +24,7 @@ const TYPE_LABELS = {
  */
 const CustomerLoyaltyPanel = ({ customerId }) => {
   const { user } = useAuth();
-  const canAdjust = hasPermission(user?.role, "MANAGE_LOYALTY");
+  const canAdjust = hasPermission(user, "MANAGE_LOYALTY");
 
   const [account, setAccount] = useState(null);
   const [history, setHistory] = useState([]);
