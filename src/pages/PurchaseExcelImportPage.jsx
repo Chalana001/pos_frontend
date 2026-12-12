@@ -22,10 +22,11 @@ import DatePicker from "../components/common/DatePicker";
 import Modal from "../components/common/Modal";
 import SupplierQuickAddModal from "../components/purchase/SupplierQuickAddModal";
 
-import { branchesAPI } from "../api/branches.api";
 import { purchasesAPI } from "../api/purchases.api";
 import { suppliersAPI } from "../api/suppliers.api";
 import { useAuth } from "../context/AuthContext";
+import { useBranch } from "../context/BranchContext";
+import { hasPermission } from "../utils/permissions";
 import { formatCurrency, getLocalDateString } from "../utils/formatters";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 
@@ -92,11 +93,11 @@ const SUPPLIER_SEARCH_KEYS = ["name", "phone"];
 const PurchaseExcelImportPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isManager = user?.role === "MANAGER";
+  const { branches } = useBranch();
+  const canManageSuppliers = hasPermission(user, "MANAGE_SUPPLIERS");
   const fileInputRef = useRef(null);
 
   // --- Header / metadata state ---
-  const [branches, setBranches] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [suppliersLoading, setSuppliersLoading] = useState(false);
   const [targetBranchId, setTargetBranchId] = useState("");
@@ -146,26 +147,10 @@ const PurchaseExcelImportPage = () => {
   const [showSkipModal, setShowSkipModal] = useState(false);
 
   useEffect(() => {
-    loadInitialData();
-  }, []);
-
-  const loadInitialData = async () => {
-    try {
-      const branchRes = await branchesAPI.getAll();
-
-      const branchList = branchRes.data || [];
-      const scoped = isManager
-        ? branchList.filter((b) => Number(b.id) === Number(user?.branchId))
-        : branchList;
-      setBranches(scoped);
-
-      if (scoped.length === 1) {
-        setTargetBranchId(String(scoped[0].id));
-      }
-    } catch (e) {
-      toast.error("Failed to load branches");
+    if (branches.length === 1) {
+      setTargetBranchId(String(branches[0].id));
     }
-  };
+  }, [branches]);
 
   // Suppliers are read when the picker is opened, never once on mount, exactly as on the
   // purchase form: a supplier added from another till while this page sat open used to be
@@ -623,13 +608,13 @@ const PurchaseExcelImportPage = () => {
                     onOpen={loadSuppliers}
                   />
                 </div>
-                <Button
+                {canManageSuppliers && <Button
                   onClick={() => setShowSupplierModal(true)}
                   variant="secondary"
                   className="shrink-0 px-3"
                 >
                   <Plus size={18} />
-                </Button>
+                </Button>}
               </div>
             </div>
             <div>

@@ -110,6 +110,8 @@ const CashDrops = () => {
   }, [page]);
 
   useEffect(() => {
+    if (!canRecordCashDrops && !canRecordOutsideShiftDrop) return;
+
     const loadBankAccounts = async () => {
       try {
         const response = await bankAccountsAPI.listActive();
@@ -124,7 +126,7 @@ const CashDrops = () => {
     };
 
     loadBankAccounts();
-  }, []);
+  }, [canRecordCashDrops, canRecordOutsideShiftDrop]);
 
   useEffect(() => {
     const loadCashiers = async () => {

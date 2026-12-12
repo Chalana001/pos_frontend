@@ -21,6 +21,7 @@ const ExpenseTypesPage = () => {
   const { user } = useAuth();
   const canViewTypes = hasPermission(user, "VIEW_EXPENSE_TYPES");
   const canManageTypes = hasPermission(user, "MANAGE_EXPENSE_TYPES")
+    || user?.authorization?.roleKey === "CASHIER"
     || (!user?.authorization?.effectivePermissionKeys && user?.role === "CASHIER");
   const [expenseTypes, setExpenseTypes] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);

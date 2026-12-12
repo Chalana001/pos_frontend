@@ -6,6 +6,7 @@ import { useAppConfiguration } from "../../context/AppConfigurationContext";
 import { useLanguage } from "../../context/LanguageContext";
 import { hasPermission } from "../../utils/permissions";
 import { hasPlanFeature } from "../../utils/subscriptionFeatures";
+import { canShowReportLink } from "../../utils/reportAccess";
 import { canOpenPath, moduleForPath } from "../../utils/moduleAccess";
 import LockedFeatureDialog from "../common/LockedFeatureDialog";
 import { BRAND_MARK, BRAND_NAME, BRAND_WORDMARK } from "../../utils/branding";
@@ -42,6 +43,7 @@ const Sidebar = ({ isOpen, setIsOpen, isDesktopCollapsed, setIsDesktopCollapsed 
   const { t } = useLanguage();
   const location = useLocation();
   const canUseFeature = (feature) => hasPlanFeature(user?.planName, feature);
+  const canOpenReportLink = (path, permission) => canShowReportLink(user, path, permission, hasPermission, canOpenPath);
 
   // ✅ detect sub routes
   const isItemsRoute = location.pathname.startsWith("/items");
@@ -279,14 +281,14 @@ const Sidebar = ({ isOpen, setIsOpen, isDesktopCollapsed, setIsDesktopCollapsed 
       name: "Warranties",
       icon: WarrantiesIcon,
       path: "/warranties",
-      permission: "VIEW_SALES",
+      permission: "VIEW_WARRANTIES",
       type: "dropdown-warranties",
     },
     {
       name: "Suppliers",
       icon: SuppliersIcon,
       path: "/suppliers",
-      permission: "VIEW_PURCHASES",
+      permission: "VIEW_SUPPLIERS",
       type: "dropdown-suppliers",
     },
     {
@@ -499,7 +501,7 @@ return (
             // 🟢 Sales Dropdown
             // =========================
             if (item.type === "dropdown-sales") {
-              const canSeeSalesMenu = hasPermission(user, "VIEW_SALES"); // Permission එක check කරන්න
+              const canSeeSalesMenu = hasPermission(user, "VIEW_SALES") || hasPermission(user, "VIEW_OFFLINE_SALES_QUEUE"); // Permission එක check කරන්න
 
               if (!canSeeSalesMenu) return null;
 
@@ -533,7 +535,7 @@ return (
                           {t("Sales History")}
                         </NavLink>
                       )}
-                      {hasPermission(user, "ACCESS_POS") && (
+                      {hasPermission(user, "VIEW_OFFLINE_SALES_QUEUE") && (
                         <NavLink
                           to="/offline-sales"
                           className={({ isActive }) =>
@@ -555,7 +557,18 @@ return (
             }
 
             if (item.type === "dropdown-reports") {
-              if (!hasPermission(user, "VIEW_REPORTS") || !canUseFeature("ADVANCED_REPORTS")) return null;
+              const canSeeAnyReport = [
+                "VIEW_REPORTS",
+                "VIEW_SALES_REPORTS",
+                "VIEW_FINANCIAL_REPORTS",
+                "VIEW_INVENTORY_REPORTS",
+                "VIEW_CUSTOMER_REPORTS",
+                "VIEW_SUPPLIER_REPORTS",
+                "VIEW_EXCEPTION_REPORTS",
+                "VIEW_SHIFT_SUMMARY_REPORT",
+                "VIEW_RETURNS_REPORTS",
+              ].some((permission) => hasPermission(user, permission));
+              if (!canSeeAnyReport || !canUseFeature("ADVANCED_REPORTS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -574,7 +587,7 @@ return (
 
                   {openReports && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      <NavLink
+                      {canOpenReportLink("/reports/sales", "VIEW_REPORTS") && <NavLink
                         to="/reports"
                         end
                         className={({ isActive }) =>
@@ -584,8 +597,8 @@ return (
                         }
                       >
                         Basic Reports
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/sales", "VIEW_SALES_REPORTS") && <NavLink
                         to="/reports/sales"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -594,8 +607,8 @@ return (
                         }
                       >
                         Sales Reports
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/products", "VIEW_SALES_REPORTS") && <NavLink
                         to="/reports/products"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -604,8 +617,8 @@ return (
                         }
                       >
                         Product Reports
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/inventory", "VIEW_INVENTORY_REPORTS") && <NavLink
                         to="/reports/inventory"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -614,8 +627,8 @@ return (
                         }
                       >
                         Inventory Valuation
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/stock-health", "VIEW_INVENTORY_REPORTS") && <NavLink
                         to="/reports/stock-health"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -624,8 +637,14 @@ return (
                         }
                       >
                         Stock Health
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/expired-stock", "VIEW_INVENTORY_REPORTS") && <NavLink
+                        to="/reports/expired-stock"
+                        className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}
+                      >
+                        Expired Stock
+                      </NavLink>}
+                      {canOpenReportLink("/reports/forecast", "VIEW_INVENTORY_REPORTS") && <NavLink
                         to="/reports/forecast"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -634,14 +653,14 @@ return (
                         }
                       >
                         Forecast & Reorder
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {hasPermission(user, "MANAGE_REORDER_PLANS") && canOpenPath("/reports/procurement-planning") && <NavLink
                         to="/reports/procurement-planning"
                         className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}
                       >
                         Procurement Planning
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/shifts", "VIEW_SHIFT_SUMMARY_REPORT") && <NavLink
                         to="/reports/shifts"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -650,41 +669,41 @@ return (
                         }
                       >
                         Shift / Z Reports
-                      </NavLink>
-                      <NavLink to="/reports/cash-flow" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/cash-flow", "VIEW_FINANCIAL_REPORTS") && <NavLink to="/reports/cash-flow" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Cash Flow
-                      </NavLink>
-                      <NavLink to="/reports/profit-loss" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/profit-loss", "VIEW_FINANCIAL_REPORTS") && <NavLink to="/reports/profit-loss" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Profit &amp; Loss
-                      </NavLink>
-                      <NavLink to="/reports/credit-aging" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/credit-aging", "VIEW_FINANCIAL_REPORTS") && <NavLink to="/reports/credit-aging" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Credit Aging
-                      </NavLink>
-                      <NavLink to="/reports/supplier-payables" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/supplier-payables", "VIEW_FINANCIAL_REPORTS") && <NavLink to="/reports/supplier-payables" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Supplier Payables
-                      </NavLink>
-                      <NavLink to="/reports/stock-movement" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/stock-movement", "VIEW_INVENTORY_REPORTS") && <NavLink to="/reports/stock-movement" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Stock Movement
-                      </NavLink>
-                      <NavLink to="/reports/stock-transfers" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/stock-transfers", "VIEW_INVENTORY_REPORTS") && <NavLink to="/reports/stock-transfers" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Stock Transfers
-                      </NavLink>
-                      <NavLink to="/reports/customer-behavior" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/customer-behavior", "VIEW_CUSTOMER_REPORTS") && <NavLink to="/reports/customer-behavior" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Customer Behavior
-                      </NavLink>
-                      <NavLink to="/reports/performance-comparison" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/performance-comparison", "VIEW_SALES_REPORTS") && <NavLink to="/reports/performance-comparison" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Cashier / Branch
-                      </NavLink>
-                      <NavLink to="/reports/commercial-intelligence" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/commercial-intelligence", "VIEW_SALES_REPORTS") && <NavLink to="/reports/commercial-intelligence" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Promotions / Warranty
-                      </NavLink>
-                      <NavLink to="/reports/exceptions" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/exceptions", "VIEW_EXCEPTION_REPORTS") && <NavLink to="/reports/exceptions" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         Exception Center
-                      </NavLink>
-                      <NavLink to="/reports/purchases" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                      </NavLink>}
+                      {canOpenReportLink("/reports/purchases", "VIEW_INVENTORY_REPORTS") && <NavLink to="/reports/purchases" className={({ isActive }) => `block px-3 py-2 rounded-lg text-sm transition-colors ${isActive ? "bg-slate-800 text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
                         GRN / Purchases
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/customers", "VIEW_CUSTOMER_REPORTS") && <NavLink
                         to="/reports/customers"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -693,8 +712,8 @@ return (
                         }
                       >
                         Customer Reports
-                      </NavLink>
-                      <NavLink
+                      </NavLink>}
+                      {canOpenReportLink("/reports/suppliers", "VIEW_SUPPLIER_REPORTS") && <NavLink
                         to="/reports/suppliers"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -703,8 +722,8 @@ return (
                         }
                       >
                         Supplier Reports
-                      </NavLink>
-                      {hasPlanFeature(user?.planName, "RETURNS_REPORTS") && (
+                      </NavLink>}
+                      {canOpenReportLink("/reports/returns", "VIEW_RETURNS_REPORTS") && hasPlanFeature(user?.planName, "RETURNS_REPORTS") && (
                         <NavLink
                           to="/reports/returns"
                           className={({ isActive }) =>
@@ -723,7 +742,7 @@ return (
             }
 
             if (item.type === "dropdown-warranties") {
-              if (!hasPermission(user, "VIEW_SALES")) return null;
+              if (!hasPermission(user, "VIEW_WARRANTIES")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -774,9 +793,10 @@ return (
                 hasPermission(user, "MANAGE_APP_CONFIGURATION") ||
                 hasPermission(user, "MANAGE_RECEIPT_SETTINGS") ||
                 hasPermission(user, "MANAGE_BRANCHES") ||
+                hasPermission(user, "MANAGE_DINING_TABLES") ||
                 hasPermission(user, "MANAGE_USERS") ||
                 hasPermission(user, "roles.read") ||
-                hasPermission(user, "MANAGE_WARRANTY_SETTINGS") ||
+                hasPermission(user, "VIEW_WARRANTY_TEMPLATES") ||
                 hasPermission(user, "MANAGE_PAYMENT_METHODS");
 
               if (!canSeeConfigurationMenu) return null;
@@ -890,7 +910,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(user, "MANAGE_BRANCHES") &&
+                      {hasPermission(user, "MANAGE_DINING_TABLES") &&
                         canUseFeature("DINING_TABLES") &&
                         configuration.tableManagementEnabled && (
                           <NavLink
@@ -905,7 +925,7 @@ return (
                           </NavLink>
                         )}
 
-                      {hasPermission(user, "MANAGE_WARRANTY_SETTINGS") && (
+                      {hasPermission(user, "VIEW_WARRANTY_TEMPLATES") && (
                         <NavLink
                           to="/warranties/settings"
                           className={({ isActive }) =>
@@ -929,7 +949,8 @@ return (
             if (item.type === "dropdown-items") {
               const canSeeItemsMenu =
                 hasPermission(user, "VIEW_ITEMS") ||
-                hasPermission(user, "MANAGE_ITEMS");
+                hasPermission(user, "MANAGE_ITEMS") ||
+                hasPermission(user, "MANAGE_CATEGORIES");
 
               if (!canSeeItemsMenu) return null;
 
@@ -966,7 +987,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(user, "MANAGE_ITEMS") && canOpenPath("/items/categories") && (
+                      {hasPermission(user, "MANAGE_CATEGORIES") && canOpenPath("/items/categories") && (
                         <NavLink
                           to="/items/categories"
                           className={({ isActive }) =>
@@ -1124,8 +1145,8 @@ return (
             if (item.type === "dropdown-suppliers") {
               if (!canUseFeature("PURCHASES")) return null;
               const canSeeSuppliersMenu =
-                hasPermission(user, "VIEW_PURCHASES") ||
-                hasPermission(user, "NEW_PURCHASE");
+                hasPermission(user, "VIEW_SUPPLIERS") ||
+                hasPermission(user, "MANAGE_SUPPLIERS");
 
               if (!canSeeSuppliersMenu) return null;
 
@@ -1147,7 +1168,7 @@ return (
 
                   {openSuppliers && (
                     <div className="ml-8 space-y-1 border-l border-slate-800 pl-3">
-                      {hasPermission(user, "VIEW_PURCHASES") && (
+                      {hasPermission(user, "VIEW_SUPPLIERS") && (
                         <NavLink
                           to="/suppliers"
                           end
@@ -1162,7 +1183,7 @@ return (
                         </NavLink>
                       )}
 
-                      {hasPermission(user, "NEW_PURCHASE") && (
+                      {hasPermission(user, "MANAGE_SUPPLIERS") && (
                         <NavLink
                           to="/suppliers/new"
                           className={({ isActive }) =>
@@ -1268,7 +1289,7 @@ return (
                       >
                         {t("Expense List")}
                       </NavLink>
-                      <NavLink
+                      {hasPermission(user, "VIEW_EXPENSE_TYPES") && <NavLink
                         to="/expenses/settings"
                         className={({ isActive }) =>
                           `block px-3 py-2 rounded-lg text-sm transition-colors ${
@@ -1277,7 +1298,7 @@ return (
                         }
                       >
                         {t("Manage")}
-                      </NavLink>
+                      </NavLink>}
                     </div>
                   )}
                 </div>
@@ -1285,7 +1306,7 @@ return (
             }
 
             if (item.type === "dropdown-cashdrops") {
-              if (!hasPermission(user, "RECORD_EXPENSES") || !canUseFeature("FINANCIALS")) return null;
+              if (!hasPermission(user, "VIEW_CASH_DROPS") || !canUseFeature("FINANCIALS")) return null;
 
               return (
                 <div key={item.path} className="shell-nav-item-enter space-y-1" style={{ animationDelay: navDelay }}>
@@ -1315,7 +1336,7 @@ return (
                       >
                         {t("Drop List")}
                       </NavLink>
-                      {hasPermission(user, "MANAGE_BANK_ACCOUNTS") && (
+                      {hasPermission(user, "ADMINISTER_BANK_ACCOUNTS") && (
                         <NavLink
                           to="/cash-drops/bank-accounts"
                           className={({ isActive }) =>

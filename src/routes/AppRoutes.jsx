@@ -141,7 +141,7 @@ const AppRoutes = () => {
         <Route path="dashboard" element={<ProtectedRoute permission="VIEW_DASHBOARD" requiresOnline>{withSuspense(<Dashboard />)}</ProtectedRoute>} />
 
         <Route path="pos" element={<ProtectedRoute permission="ACCESS_POS">{withSuspense(<POS />)}</ProtectedRoute>} />
-        <Route path="offline-sales" element={<ProtectedRoute permission="ACCESS_POS">{withSuspense(<OfflineSalesPage />)}</ProtectedRoute>} />
+        <Route path="offline-sales" element={<ProtectedRoute permission="VIEW_OFFLINE_SALES_QUEUE">{withSuspense(<OfflineSalesPage />)}</ProtectedRoute>} />
 
         <Route path="sales" element={<ProtectedRoute permission="VIEW_SALES" requiresOnline>{withSuspense(<SalesListPage />)}</ProtectedRoute>} />
         <Route path="sales/:id" element={<ProtectedRoute permission="VIEW_SALES" requiresOnline>{withSuspense(<SalesDetailsPage />)}</ProtectedRoute>} />
@@ -152,13 +152,13 @@ const AppRoutes = () => {
         <Route path="promotions/history" element={<ProtectedRoute permission="VIEW_PROMOTION_HISTORY" requiresOnline>{withSuspense(<PromotionHistoryPage />)}</ProtectedRoute>} />
         <Route path="promotions/segments" element={<ProtectedRoute permission="MANAGE_CUSTOMER_SEGMENTS" requiresOnline>{withSuspense(<CustomerSegmentsPage />)}</ProtectedRoute>} />
         <Route path="loyalty" element={<ProtectedRoute permission="MANAGE_LOYALTY" requiresOnline>{withSuspense(<LoyaltySettingsPage />)}</ProtectedRoute>} />
-        <Route path="warranties" element={<ProtectedRoute permission="VIEW_SALES" requiresOnline>{withSuspense(<WarrantiesPage />)}</ProtectedRoute>} />
-        <Route path="warranties/claims" element={<ProtectedRoute permission="VIEW_SALES" requiresOnline>{withSuspense(<WarrantyClaimsPage />)}</ProtectedRoute>} />
-        <Route path="warranties/settings" element={<ProtectedRoute permission="MANAGE_WARRANTY_SETTINGS" requiresOnline>{withSuspense(<WarrantySettingsPage />)}</ProtectedRoute>} />
-        <Route path="warranties/:id" element={<ProtectedRoute permission="VIEW_SALES" requiresOnline>{withSuspense(<WarrantyDetailsPage />)}</ProtectedRoute>} />
+        <Route path="warranties" element={<ProtectedRoute permission="VIEW_WARRANTIES" requiresOnline>{withSuspense(<WarrantiesPage />)}</ProtectedRoute>} />
+        <Route path="warranties/claims" element={<ProtectedRoute permission="VIEW_WARRANTIES" requiresOnline>{withSuspense(<WarrantyClaimsPage />)}</ProtectedRoute>} />
+        <Route path="warranties/settings" element={<ProtectedRoute permission="VIEW_WARRANTY_TEMPLATES" requiresOnline>{withSuspense(<WarrantySettingsPage />)}</ProtectedRoute>} />
+        <Route path="warranties/:id" element={<ProtectedRoute permission="VIEW_WARRANTIES" requiresOnline>{withSuspense(<WarrantyDetailsPage />)}</ProtectedRoute>} />
 
         <Route path="items" element={<ProtectedRoute permission="VIEW_ITEMS" requiresOnline>{withSuspense(<ItemsPage />)}</ProtectedRoute>} />
-        <Route path="items/categories" element={<ProtectedRoute permission="MANAGE_ITEMS" requiresOnline>{withSuspense(<CategoryManagementPage />)}</ProtectedRoute>} />
+        <Route path="items/categories" element={<ProtectedRoute permission="MANAGE_CATEGORIES" requiresOnline>{withSuspense(<CategoryManagementPage />)}</ProtectedRoute>} />
         <Route path="items/new" element={<ProtectedRoute permission="MANAGE_ITEMS" requiresOnline>{withSuspense(<ItemFormPage mode="create" />)}</ProtectedRoute>} />
         <Route path="items/:id/edit" element={<ProtectedRoute permission="MANAGE_ITEMS" requiresOnline>{withSuspense(<ItemFormPage mode="edit" />)}</ProtectedRoute>} />
         <Route path="items/bulk-add" element={<ProtectedRoute permission="MANAGE_ITEMS" feature="BULK_ITEMS" requiresOnline>{withSuspense(<BulkAddItems />)}</ProtectedRoute>} />
@@ -175,11 +175,11 @@ const AppRoutes = () => {
         <Route path="shifts/history" element={<ProtectedRoute permission="MANAGE_SHIFTS_HISTORY" feature="SHIFT_HISTORY" requiresOnline>{withSuspense(<ShiftHistory />)}</ProtectedRoute>} />
         <Route path="shifts/history/:id" element={<ProtectedRoute permission="MANAGE_SHIFTS_HISTORY" feature="SHIFT_HISTORY" requiresOnline>{withSuspense(<ShiftDetailsPage />)}</ProtectedRoute>} />
 
-        <Route path="expenses" element={<ProtectedRoute permission="RECORD_EXPENSES" feature="FINANCIALS" requiresOnline>{withSuspense(<Expenses />)}</ProtectedRoute>} />
-        <Route path="expenses/settings" element={<ProtectedRoute permission="RECORD_EXPENSES" feature="FINANCIALS" requiresOnline>{withSuspense(<ExpenseTypesPage />)}</ProtectedRoute>} />
-        <Route path="cash-drops" element={<ProtectedRoute permission="RECORD_EXPENSES" feature="FINANCIALS" requiresOnline>{withSuspense(<CashDrops />)}</ProtectedRoute>} />
-        <Route path="cash-drops/bank-accounts" element={<ProtectedRoute permission="MANAGE_BANK_ACCOUNTS" feature="FINANCIALS" requiresOnline>{withSuspense(<BankAccountsPage />)}</ProtectedRoute>} />
-        <Route path="cash-drops/bank-accounts/:id" element={<ProtectedRoute permission="MANAGE_BANK_ACCOUNTS" feature="FINANCIALS" requiresOnline>{withSuspense(<BankAccountDetailsPage />)}</ProtectedRoute>} />
+        <Route path="expenses" element={<ProtectedRoute permission="VIEW_EXPENSES" feature="FINANCIALS" requiresOnline>{withSuspense(<Expenses />)}</ProtectedRoute>} />
+        <Route path="expenses/settings" element={<ProtectedRoute permission="VIEW_EXPENSE_TYPES" feature="FINANCIALS" requiresOnline>{withSuspense(<ExpenseTypesPage />)}</ProtectedRoute>} />
+        <Route path="cash-drops" element={<ProtectedRoute permission="VIEW_CASH_DROPS" feature="FINANCIALS" requiresOnline>{withSuspense(<CashDrops />)}</ProtectedRoute>} />
+        <Route path="cash-drops/bank-accounts" element={<ProtectedRoute permission="ADMINISTER_BANK_ACCOUNTS" feature="FINANCIALS" requiresOnline>{withSuspense(<BankAccountsPage />)}</ProtectedRoute>} />
+        <Route path="cash-drops/bank-accounts/:id" element={<ProtectedRoute permission="ADMINISTER_BANK_ACCOUNTS" feature="FINANCIALS" requiresOnline>{withSuspense(<BankAccountDetailsPage />)}</ProtectedRoute>} />
 
         <Route path="stock" element={<ProtectedRoute permission="VIEW_STOCK" feature="STOCK_LEVELS" requiresOnline>{withSuspense(<Stock />)}</ProtectedRoute>} />
         <Route path="stock/item/:id" element={<ProtectedRoute permission="VIEW_STOCK" feature="STOCK_LEVELS" requiresOnline>{withSuspense(<StockItemDetailsPage />)}</ProtectedRoute>} />
@@ -193,38 +193,39 @@ const AppRoutes = () => {
         <Route path="purchases/import-excel" element={<ProtectedRoute permission="NEW_PURCHASE" feature="PURCHASES" requiresOnline>{withSuspense(<PurchaseExcelImportPage />)}</ProtectedRoute>} />
         <Route path="purchases/:id" element={<ProtectedRoute permission="VIEW_PURCHASES" feature="PURCHASES" requiresOnline>{withSuspense(<PurchaseDetailsPage />)}</ProtectedRoute>} />
         <Route path="purchases/:id/return" element={<ProtectedRoute permission="PROCESS_PURCHASE_RETURNS" feature="PURCHASE_RETURNS" requiresOnline>{withSuspense(<PurchaseReturnPage />)}</ProtectedRoute>} />
-        <Route path="suppliers" element={<ProtectedRoute permission="VIEW_PURCHASES" feature="PURCHASES" requiresOnline>{withSuspense(<SuppliersPage />)}</ProtectedRoute>} />
-        <Route path="suppliers/new" element={<ProtectedRoute permission="NEW_PURCHASE" feature="PURCHASES" requiresOnline>{withSuspense(<SupplierFormPage />)}</ProtectedRoute>} />
+        <Route path="suppliers" element={<ProtectedRoute permission="VIEW_SUPPLIERS" feature="PURCHASES" requiresOnline>{withSuspense(<SuppliersPage />)}</ProtectedRoute>} />
+        <Route path="suppliers/new" element={<ProtectedRoute permission="MANAGE_SUPPLIERS" feature="PURCHASES" requiresOnline>{withSuspense(<SupplierFormPage />)}</ProtectedRoute>} />
         <Route path="suppliers/:id/edit" element={<ProtectedRoute permission="MANAGE_SUPPLIERS" feature="PURCHASES" requiresOnline>{withSuspense(<SupplierFormPage />)}</ProtectedRoute>} />
 
-        <Route path="suppliers/:id" element={<ProtectedRoute permission="VIEW_PURCHASES" feature="PURCHASES" requiresOnline>{withSuspense(<SupplierViewPage />)}</ProtectedRoute>} />
+        <Route path="suppliers/:id" element={<ProtectedRoute permission="VIEW_SUPPLIERS" feature="PURCHASES" requiresOnline>{withSuspense(<SupplierViewPage />)}</ProtectedRoute>} />
 
         <Route path="reports" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="basic" />)}</ProtectedRoute>} />
-        <Route path="reports/sales" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="sales" />)}</ProtectedRoute>} />
-        <Route path="reports/products" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="product" />)}</ProtectedRoute>} />
-        <Route path="reports/inventory" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="inventory" />)}</ProtectedRoute>} />
-        <Route path="reports/stock-health" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="stockHealth" />)}</ProtectedRoute>} />
-        <Route path="reports/forecast" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="forecast" />)}</ProtectedRoute>} />
-        <Route path="reports/procurement-planning" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<ProcurementPlanningPage />)}</ProtectedRoute>} />
-        <Route path="reports/shifts" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="shifts" />)}</ProtectedRoute>} />
-        <Route path="reports/cash-flow" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="cashFlow" />)}</ProtectedRoute>} />
-        <Route path="reports/profit-loss" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="profitLoss" />)}</ProtectedRoute>} />
-        <Route path="reports/credit-aging" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="creditAging" />)}</ProtectedRoute>} />
-        <Route path="reports/supplier-payables" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="supplierPayables" />)}</ProtectedRoute>} />
-        <Route path="reports/stock-movement" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="stockMovement" />)}</ProtectedRoute>} />
-        <Route path="reports/stock-transfers" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="stockTransfers" />)}</ProtectedRoute>} />
-        <Route path="reports/customer-behavior" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="customerBehavior" />)}</ProtectedRoute>} />
-        <Route path="reports/performance-comparison" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="performanceComparison" />)}</ProtectedRoute>} />
-        <Route path="reports/commercial-intelligence" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="commercialIntelligence" />)}</ProtectedRoute>} />
-        <Route path="reports/exceptions" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="exceptions" />)}</ProtectedRoute>} />
-        <Route path="reports/purchases" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="grnPurchases" />)}</ProtectedRoute>} />
-        <Route path="reports/customers" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="customer" />)}</ProtectedRoute>} />
-        <Route path="reports/suppliers" element={<ProtectedRoute permission="VIEW_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="supplier" />)}</ProtectedRoute>} />
-        <Route path="reports/returns" element={<ProtectedRoute permission="VIEW_REPORTS" feature="RETURNS_REPORTS" requiresOnline>{withSuspense(<Reports mode="returns" />)}</ProtectedRoute>} />
+        <Route path="reports/sales" element={<ProtectedRoute permission="VIEW_SALES_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="sales" />)}</ProtectedRoute>} />
+        <Route path="reports/products" element={<ProtectedRoute permission="VIEW_SALES_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="product" />)}</ProtectedRoute>} />
+        <Route path="reports/inventory" element={<ProtectedRoute permission="VIEW_INVENTORY_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="inventory" />)}</ProtectedRoute>} />
+        <Route path="reports/stock-health" element={<ProtectedRoute permission="VIEW_INVENTORY_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="stockHealth" />)}</ProtectedRoute>} />
+        <Route path="reports/expired-stock" element={<ProtectedRoute permission="VIEW_INVENTORY_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="expiredStock" />)}</ProtectedRoute>} />
+        <Route path="reports/forecast" element={<ProtectedRoute permission="VIEW_INVENTORY_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="forecast" />)}</ProtectedRoute>} />
+        <Route path="reports/procurement-planning" element={<ProtectedRoute permission="MANAGE_REORDER_PLANS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<ProcurementPlanningPage />)}</ProtectedRoute>} />
+        <Route path="reports/shifts" element={<ProtectedRoute permission="VIEW_SHIFT_SUMMARY_REPORT" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="shifts" />)}</ProtectedRoute>} />
+        <Route path="reports/cash-flow" element={<ProtectedRoute permission="VIEW_FINANCIAL_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="cashFlow" />)}</ProtectedRoute>} />
+        <Route path="reports/profit-loss" element={<ProtectedRoute permission="VIEW_FINANCIAL_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="profitLoss" />)}</ProtectedRoute>} />
+        <Route path="reports/credit-aging" element={<ProtectedRoute permission="VIEW_FINANCIAL_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="creditAging" />)}</ProtectedRoute>} />
+        <Route path="reports/supplier-payables" element={<ProtectedRoute permission="VIEW_FINANCIAL_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="supplierPayables" />)}</ProtectedRoute>} />
+        <Route path="reports/stock-movement" element={<ProtectedRoute permission="VIEW_INVENTORY_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="stockMovement" />)}</ProtectedRoute>} />
+        <Route path="reports/stock-transfers" element={<ProtectedRoute permission="VIEW_INVENTORY_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="stockTransfers" />)}</ProtectedRoute>} />
+        <Route path="reports/customer-behavior" element={<ProtectedRoute permission="VIEW_CUSTOMER_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="customerBehavior" />)}</ProtectedRoute>} />
+        <Route path="reports/performance-comparison" element={<ProtectedRoute permission="VIEW_SALES_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="performanceComparison" />)}</ProtectedRoute>} />
+        <Route path="reports/commercial-intelligence" element={<ProtectedRoute permission="VIEW_SALES_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="commercialIntelligence" />)}</ProtectedRoute>} />
+        <Route path="reports/exceptions" element={<ProtectedRoute permission="VIEW_EXCEPTION_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="exceptions" />)}</ProtectedRoute>} />
+        <Route path="reports/purchases" element={<ProtectedRoute permission="VIEW_INVENTORY_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="grnPurchases" />)}</ProtectedRoute>} />
+        <Route path="reports/customers" element={<ProtectedRoute permission="VIEW_CUSTOMER_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="customer" />)}</ProtectedRoute>} />
+        <Route path="reports/suppliers" element={<ProtectedRoute permission="VIEW_SUPPLIER_REPORTS" feature="ADVANCED_REPORTS" requiresOnline>{withSuspense(<Reports mode="supplier" />)}</ProtectedRoute>} />
+        <Route path="reports/returns" element={<ProtectedRoute permission="VIEW_RETURNS_REPORTS" feature="RETURNS_REPORTS" requiresOnline>{withSuspense(<Reports mode="returns" />)}</ProtectedRoute>} />
         <Route path="app-configuration" element={<ProtectedRoute permission="MANAGE_APP_CONFIGURATION" requiresOnline>{withSuspense(<AppConfigurationPage />)}</ProtectedRoute>} />
         <Route path="settings/cash-denominations" element={<ProtectedRoute permission="MANAGE_APP_CONFIGURATION" requiresOnline>{withSuspense(<CashDenominationsSettingsPage />)}</ProtectedRoute>} />
         <Route path="branches" element={<ProtectedRoute permission="MANAGE_BRANCHES" requiresOnline>{withSuspense(<Branches />)}</ProtectedRoute>} />
-        <Route path="dining-tables" element={<ProtectedRoute permission="MANAGE_BRANCHES" feature="DINING_TABLES" requiresOnline>{withSuspense(<DiningTablesPage />)}</ProtectedRoute>} />
+        <Route path="dining-tables" element={<ProtectedRoute permission="MANAGE_DINING_TABLES" feature="DINING_TABLES" requiresOnline>{withSuspense(<DiningTablesPage />)}</ProtectedRoute>} />
         <Route path="receipt-settings" element={<ProtectedRoute permission="MANAGE_RECEIPT_SETTINGS" requiresOnline>{withSuspense(<ReceiptSettingsPage />)}</ProtectedRoute>} />
         <Route path="users" element={<ProtectedRoute permission="MANAGE_USERS" feature="USER_MANAGEMENT" requiresOnline>{withSuspense(<Users />)}</ProtectedRoute>} />
         <Route path="roles" element={<ProtectedRoute permission="roles.read" requiresOnline>{withSuspense(<Roles />)}</ProtectedRoute>} />

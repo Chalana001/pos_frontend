@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import {
@@ -35,6 +35,10 @@ import CustomSelect from "../components/common/CustomSelect";
 import DatePicker from "../components/common/DatePicker";
 import { useBranch } from "../context/BranchContext";
 import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../utils/permissions";
+import { hasShopModule } from "../utils/subscriptionFeatures";
+import { canOpenPath } from "../utils/moduleAccess";
+import { REPORT_TYPE_CATEGORY_PERMISSION, canQueueReportExport, getAccessibleReportTabs, getSafeActiveReportTab } from "../utils/reportAccess";
 import AgingReportView from "../components/reports/AgingReportView";
 import StockMovementReportView from "../components/reports/StockMovementReportView";
 import StockHealthReportView from "../components/reports/StockHealthReportView";
@@ -131,6 +135,14 @@ const orderTypeOptions = [
 ];
 
 const pagedTabs = ["salesReport", "productPerformance", "customerPerformance", "supplierPerformance", "shiftSummary", "stockMovement", "stockTransfers", "grnPurchases"];
+const REPORT_TYPE_BY_TAB = {
+  salesReport: "SALES",
+  productPerformance: "PRODUCT",
+  customerPerformance: "CUSTOMER",
+  supplierPerformance: "SUPPLIER",
+  demandForecast: "DEMAND_FORECAST",
+  expiredStock: "EXPIRED_STOCK",
+};
 
 const allTabs = [
   { id: "overview", label: "Overview", icon: PieIcon },
@@ -235,6 +247,7 @@ const emptyPage = {
 };
 
 const Reports = ({ mode = "basic" }) => {
+  const { user } = useAuth();
   const { configuration } = useAppConfiguration();
   const singleCategoryMode = isSingleCategoryMode(configuration);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -245,8 +258,10 @@ const Reports = ({ mode = "basic" }) => {
   }, [mode]);
   // visibleTabs is never empty, tabsByMode falls back to `basic` for an unknown
   // mode, so this default is belt-and-braces only.
-  const defaultTab = visibleTabs[0]?.id || "overview";
+  const accessibleTabs = useMemo(() => getAccessibleReportTabs(visibleTabs, user, hasPermission, canOpenPath), [user, visibleTabs]);
+  const defaultTab = accessibleTabs[0]?.id || null;
   const [activeTab, setActiveTab] = useState(defaultTab);
+  const safeActiveTab = getSafeActiveReportTab(accessibleTabs, activeTab);
   const [loading, setLoading] = useState(false);
   const [loadedTab, setLoadedTab] = useState(null);
   // Which branch the payload currently on screen belongs to. Paired with loadedTab
@@ -307,7 +322,13 @@ const Reports = ({ mode = "basic" }) => {
   const [savedViews, setSavedViews] = useState([]);
 
   const { selectedBranchId: operatingBranchId, branches, loadingBranches, scopeMode } = useBranch();
-  const { user } = useAuth();
+  const exportModuleEnabled = hasShopModule("REPORTS_EXPORT");
+  const canExportReports = hasPermission(user, "EXPORT_REPORTS") && exportModuleEnabled;
+  const canQueueActiveExport = canQueueReportExport(user, REPORT_TYPE_BY_TAB[safeActiveTab], hasPermission, exportModuleEnabled);
+  const canQueueAnyExport = Object.keys(REPORT_TYPE_CATEGORY_PERMISSION).some((reportType) =>
+    canQueueReportExport(user, reportType, hasPermission, exportModuleEnabled)
+  );
+  const canManageReportSchedules = hasPermission(user, "MANAGE_REPORT_SCHEDULES") && canQueueActiveExport;
   const canAggregateBranchReports = scopeMode === "ALL";
   const [selectedBranchId, setSelectedBranchId] = useState(0);
   const reportBranchOptions = useMemo(() => [
@@ -320,10 +341,10 @@ const Reports = ({ mode = "basic" }) => {
 
   useEffect(() => {
     setChartsReady(false);
-    if (loadedTab !== activeTab) return undefined;
+    if (loadedTab !== safeActiveTab) return undefined;
     const timer = window.setTimeout(() => setChartsReady(true), 400);
     return () => window.clearTimeout(timer);
-  }, [activeTab, loadedTab]);
+  }, [safeActiveTab, loadedTab]);
 
   useEffect(() => {
     if (restoredBranchRef.current || loadingBranches) return;
@@ -376,7 +397,7 @@ const Reports = ({ mode = "basic" }) => {
   useEffect(() => {
     setActiveTab(defaultTab);
     // Busy from the instant the data is discarded. This commit lands one paint
-    // before the fetch-scheduling effect sees the new activeTab, and without the
+    // before the fetch-scheduling effect sees the new safeActiveTab, and without the
     // flag that paint shows the "no report loaded" empty state.
     setLoading(true);
     setLoadedTab(null);
@@ -393,13 +414,13 @@ const Reports = ({ mode = "basic" }) => {
     [datePreset]
   );
 
-  const isPagedTab = pagedTabs.includes(activeTab);
+  const isPagedTab = pagedTabs.includes(safeActiveTab);
   const activeSortKey = {
     salesReport: "salesSortBy",
     productPerformance: "productSortBy",
     customerPerformance: "customerSortBy",
     supplierPerformance: "supplierSortBy",
-  }[activeTab];
+  }[safeActiveTab];
 
   const formatDateTime = (value) => {
     if (!value) return "-";
@@ -412,7 +433,7 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   const setQuickDate = (type) => {
-    if (type === "allTime" && (activeTab === "cashFlow" || activeTab === "profitLoss")) {
+    if (type === "allTime" && (safeActiveTab === "cashFlow" || safeActiveTab === "profitLoss")) {
       setDatePreset("thisYear");
       setDateRange(getPresetDateRange("thisYear"));
       resetPage();
@@ -483,6 +504,12 @@ const Reports = ({ mode = "basic" }) => {
     const hasDateRange = Boolean(dateRange.from && dateRange.to);
     const trendType = !hasDateRange || Math.abs(new Date(dateRange.to) - new Date(dateRange.from)) / 86400000 > 35 ? "MONTHLY" : "DAILY";
     const branchOnlyParams = selectedBranchId && selectedBranchId !== 0 ? { branchId: selectedBranchId } : {};
+    const noData = Promise.resolve({ data: null });
+    const salesModule = canOpenPath("/reports/sales");
+    const customerModule = canOpenPath("/reports/customers");
+    const supplierModule = canOpenPath("/reports/suppliers");
+    const financialModule = canOpenPath("/reports/profit-loss");
+    const inventoryModule = canOpenPath("/reports/inventory");
 
     const [
       summaryRes,
@@ -496,16 +523,16 @@ const Reports = ({ mode = "basic" }) => {
       lowStockRes,
       creditDueRes,
     ] = await Promise.all([
-      reportsAPI.salesSummary(params),
-      reportsAPI.salesTrend({ ...params, type: trendType }),
-      reportsAPI.salesByCategory({ ...params, categoryMode: singleCategoryMode ? "SINGLE_CATEGORY" : "MAIN_AND_SUB" }),
-      reportsAPI.productPerformance({ ...params, page: 0, size: BASIC_CHART_SIZE, sortBy: "REVENUE", sortDirection: "DESC" }),
-      reportsAPI.customerPerformance({ ...params, page: 0, size: BASIC_CHART_SIZE, sortBy: "TOTAL_SPENT", sortDirection: "DESC" }),
-      reportsAPI.supplierPerformance({ ...params, page: 0, size: BASIC_CHART_SIZE, sortBy: "TOTAL_PURCHASED", sortDirection: "DESC" }),
-      reportsAPI.profitSummary(params),
-      dateRange.from && dateRange.to ? reportsAPI.ownerCommandCenter(params) : Promise.resolve({ data: null }),
-      reportsAPI.lowStock(branchOnlyParams),
-      reportsAPI.creditDue(branchOnlyParams),
+      salesModule ? reportsAPI.salesSummary(params) : noData,
+      salesModule ? reportsAPI.salesTrend({ ...params, type: trendType }) : noData,
+      salesModule ? reportsAPI.salesByCategory({ ...params, categoryMode: singleCategoryMode ? "SINGLE_CATEGORY" : "MAIN_AND_SUB" }) : noData,
+      salesModule ? reportsAPI.productPerformance({ ...params, page: 0, size: BASIC_CHART_SIZE, sortBy: "REVENUE", sortDirection: "DESC" }) : noData,
+      customerModule ? reportsAPI.customerPerformance({ ...params, page: 0, size: BASIC_CHART_SIZE, sortBy: "TOTAL_SPENT", sortDirection: "DESC" }) : noData,
+      supplierModule ? reportsAPI.supplierPerformance({ ...params, page: 0, size: BASIC_CHART_SIZE, sortBy: "TOTAL_PURCHASED", sortDirection: "DESC" }) : noData,
+      financialModule ? reportsAPI.profitSummary(params) : noData,
+      salesModule && dateRange.from && dateRange.to ? reportsAPI.ownerCommandCenter(params) : noData,
+      inventoryModule ? reportsAPI.lowStock(branchOnlyParams) : noData,
+      financialModule ? reportsAPI.creditDue(branchOnlyParams) : noData,
     ]);
 
     setSalesSummary(summaryRes.data);
@@ -676,7 +703,9 @@ const Reports = ({ mode = "basic" }) => {
         const [promotionsResponse, warrantyResponse, summaryRes] = await Promise.all([
           reportsAPI.promotionEffectiveness(params),
           reportsAPI.warrantyReport(params),
-          reportsAPI.returnsSummary(params),
+          hasPermission(user, "VIEW_RETURNS_REPORTS") && canOpenPath("/reports/returns")
+            ? reportsAPI.returnsSummary(params)
+            : Promise.resolve({ data: null }),
         ]);
         setCommercialData({ promotions: promotionsResponse.data || [], warranty: warrantyResponse.data || null });
         setReturnsData({ summary: summaryRes.data, topSaleItems: [], topPurchaseItems: [], reasons: [], trend: [] });
@@ -718,6 +747,12 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   useEffect(() => {
+    if (!safeActiveTab) {
+      setLoading(false);
+      setLoadedTab(null);
+      return undefined;
+    }
+
     // Mark busy the moment a fetch is scheduled, not 250ms later when it starts.
     // The reset effects clear loadedTab immediately, so without this the debounce
     // window painted "no data, not loading", a quarter-second flash of the
@@ -726,12 +761,12 @@ const Reports = ({ mode = "basic" }) => {
     // spinner cannot be left stranded.
     setLoading(true);
     const timer = setTimeout(() => {
-      generateReport(activeTab);
+      generateReport(safeActiveTab);
     }, 250);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    activeTab,
+    safeActiveTab,
     dateRange.from,
     dateRange.to,
     filterVersion,
@@ -747,7 +782,7 @@ const Reports = ({ mode = "basic" }) => {
   }, [page]);
 
   const exportToPDF = async () => {
-    if (!reportRef.current || exporting) return;
+    if (!canExportReports || !reportRef.current || exporting) return;
     setExporting("pdf");
     try {
       const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
@@ -772,7 +807,7 @@ const Reports = ({ mode = "basic" }) => {
         const y = -(pageIndex * pageHeight);
         pdf.addImage(imgData, "JPEG", 0, y, pdfWidth, pdfHeight);
       }
-      pdf.save(`report_${activeTab}_${dateRange.from || "all-time"}.pdf`);
+      pdf.save(`report_${safeActiveTab}_${dateRange.from || "all-time"}.pdf`);
       toast.success("PDF downloaded");
     } catch (error) {
       console.error("PDF export failed", error);
@@ -783,7 +818,7 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   const exportChartAsImage = async () => {
-    if (!reportRef.current || exporting) return;
+    if (!canExportReports || !reportRef.current || exporting) return;
     setExporting("image");
     try {
       const { default: html2canvas } = await import("html2canvas");
@@ -794,7 +829,7 @@ const Reports = ({ mode = "basic" }) => {
       });
       const link = document.createElement("a");
       link.href = canvas.toDataURL("image/png");
-      link.download = `report_${activeTab}.png`;
+      link.download = `report_${safeActiveTab}.png`;
       link.click();
       toast.success("Image downloaded");
     } catch (error) {
@@ -805,47 +840,46 @@ const Reports = ({ mode = "basic" }) => {
     }
   };
 
-  const reportTypeByTab = {
-    salesReport: "SALES",
-    productPerformance: "PRODUCT",
-    customerPerformance: "CUSTOMER",
-    supplierPerformance: "SUPPLIER",
-    expiredStock: "EXPIRED_STOCK",
-  };
-
-  const loadExportJobs = async () => {
+  const loadExportJobs = useCallback(async () => {
+    if (!canQueueAnyExport) return;
     try {
       const response = await reportsAPI.exportJobs({ page: 0, size: 5 });
       setExportJobs(response.data?.items || []);
     } catch (error) {
       console.error("Failed to load report exports", error);
     }
-  };
+  }, [canQueueAnyExport]);
 
-  const loadReportSchedules = async () => {
+  const loadReportSchedules = useCallback(async () => {
+    if (!canManageReportSchedules) return;
     try {
       const response = await reportsAPI.reportSchedules();
       setReportSchedules(response.data || []);
     } catch (error) {
       console.error("Failed to load report schedules", error);
     }
-  };
+  }, [canManageReportSchedules]);
 
   useEffect(() => {
     if (!isPagedTab) return undefined;
-    loadExportJobs();
-    loadReportSchedules();
+    if (canQueueAnyExport) {
+      loadExportJobs();
+    }
+    if (canManageReportSchedules) {
+      loadReportSchedules();
+    }
+    if (!canQueueAnyExport) return undefined;
     const timer = window.setInterval(loadExportJobs, 5000);
     return () => window.clearInterval(timer);
-  }, [isPagedTab]);
+  }, [canQueueAnyExport, canManageReportSchedules, isPagedTab, loadExportJobs, loadReportSchedules]);
 
   const buildExportParams = () => {
-    const params = { ...commonParams(), reportType: reportTypeByTab[activeTab], sortDirection: filters.sortDirection };
-    if (activeTab === "salesReport") { params.sortBy = filters.salesSortBy; if (filters.orderType !== "ALL") params.orderType = filters.orderType; }
-    if (activeTab === "productPerformance") { params.sortBy = filters.productSortBy; if (filters.itemType !== "ALL") params.itemType = filters.itemType; }
-    if (activeTab === "customerPerformance") params.sortBy = filters.customerSortBy;
-    if (activeTab === "supplierPerformance") params.sortBy = filters.supplierSortBy;
-    if (activeTab === "expiredStock") {
+    const params = { ...commonParams(), reportType: REPORT_TYPE_BY_TAB[safeActiveTab], sortDirection: filters.sortDirection };
+    if (safeActiveTab === "salesReport") { params.sortBy = filters.salesSortBy; if (filters.orderType !== "ALL") params.orderType = filters.orderType; }
+    if (safeActiveTab === "productPerformance") { params.sortBy = filters.productSortBy; if (filters.itemType !== "ALL") params.itemType = filters.itemType; }
+    if (safeActiveTab === "customerPerformance") params.sortBy = filters.customerSortBy;
+    if (safeActiveTab === "supplierPerformance") params.sortBy = filters.supplierSortBy;
+    if (safeActiveTab === "expiredStock") {
       params.sortBy = "expiryDate";
       if (expiredStockOptions.expiryStatus && expiredStockOptions.expiryStatus !== "ALL") params.expiryStatus = expiredStockOptions.expiryStatus;
       if (expiredStockOptions.includeZeroQuantity) params.includeZeroQuantity = true;
@@ -854,8 +888,8 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   const handleExcelExport = async () => {
-    const reportType = reportTypeByTab[activeTab];
-    if (!reportType) return;
+    const reportType = REPORT_TYPE_BY_TAB[safeActiveTab];
+    if (!reportType || !canQueueReportExport(user, reportType, hasPermission, exportModuleEnabled)) return;
 
     try {
       await reportsAPI.createExportJob(buildExportParams());
@@ -868,6 +902,7 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   const mutateExportJob = async (action, job) => {
+    if (!canQueueReportExport(user, job.reportType, hasPermission, exportModuleEnabled)) return;
     try {
       await reportsAPI[action](job.id);
       await loadExportJobs();
@@ -879,6 +914,7 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   const createSchedule = async () => {
+    if (!canManageReportSchedules) return;
     if (!scheduleForm.nextRunAt) return toast.error("Choose the first run time");
     try {
       await reportsAPI.createReportSchedule({ report: buildExportParams(), frequency: scheduleForm.frequency, nextRunAt: scheduleForm.nextRunAt, emailTo: scheduleForm.emailTo || null });
@@ -892,6 +928,7 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   const downloadExportJob = async (job) => {
+    if (!canQueueReportExport(user, job.reportType, hasPermission, exportModuleEnabled)) return;
     try {
       const response = await reportsAPI.downloadExportJob(job.id);
       const url = window.URL.createObjectURL(new Blob([response.data]));
@@ -907,10 +944,10 @@ const Reports = ({ mode = "basic" }) => {
   };
 
   const renderPagedTable = () => {
-    if (activeTab === "grnPurchases") return <GrnPurchaseReportView summary={{ ...inventorySummary, page: pageData }} />;
-    if (activeTab === "stockMovement") return <StockMovementReportView data={reportData} totalElements={pageData.totalElements} allBranches={!selectedBranchId || selectedBranchId === 0} />;
-    if (activeTab === "stockTransfers") return <StockTransferReportView data={reportData} pageData={pageData} />;
-    if (activeTab === "shiftSummary") {
+    if (safeActiveTab === "grnPurchases") return <GrnPurchaseReportView summary={{ ...inventorySummary, page: pageData }} />;
+    if (safeActiveTab === "stockMovement") return <StockMovementReportView data={reportData} totalElements={pageData.totalElements} allBranches={!selectedBranchId || selectedBranchId === 0} />;
+    if (safeActiveTab === "stockTransfers") return <StockTransferReportView data={reportData} pageData={pageData} />;
+    if (safeActiveTab === "shiftSummary") {
       const totalCashSales = reportData.reduce((sum, shift) => sum + Number(shift.cashSales || 0), 0);
       const totalExpected = reportData.reduce((sum, shift) => sum + Number(shift.expectedClosingCash || 0), 0);
       const totalCounted = reportData.reduce((sum, shift) => sum + Number(shift.countedCash || 0), 0);
@@ -965,7 +1002,7 @@ const Reports = ({ mode = "basic" }) => {
       );
     }
 
-    if (activeTab === "salesReport") {
+    if (safeActiveTab === "salesReport") {
       return (
         <Card className="admin-panel-card overflow-hidden p-0" title="Sales Details">
           <Table
@@ -985,9 +1022,9 @@ const Reports = ({ mode = "basic" }) => {
       );
     }
 
-    if (activeTab === "productPerformance") return <ProductCategoryIntelligenceView data={reportData} intelligenceData={productIntelligenceData} totalElements={pageData.totalElements} />;
+    if (safeActiveTab === "productPerformance") return <ProductCategoryIntelligenceView data={reportData} intelligenceData={productIntelligenceData} totalElements={pageData.totalElements} />;
 
-    if (activeTab === "customerPerformance") {
+    if (safeActiveTab === "customerPerformance") {
       return (
         <Card className="admin-panel-card overflow-hidden p-0" title="Customer Performance Details">
           <Table
@@ -1007,7 +1044,7 @@ const Reports = ({ mode = "basic" }) => {
       );
     }
 
-    if (activeTab === "supplierPerformance") {
+    if (safeActiveTab === "supplierPerformance") {
       return (
         <Card className="admin-panel-card overflow-hidden p-0" title="Supplier Performance Details">
           <Table
@@ -1032,7 +1069,7 @@ const Reports = ({ mode = "basic" }) => {
 
   const renderReportContent = () => {
     if (isPagedTab) return renderPagedTable();
-    if (activeTab === "overview") {
+    if (safeActiveTab === "overview") {
       return (
         <BasicOverviewView
           salesSummary={salesSummary}
@@ -1045,20 +1082,20 @@ const Reports = ({ mode = "basic" }) => {
         />
       );
     }
-    if (activeTab === "returnsReports") {
+    if (safeActiveTab === "returnsReports") {
       return <ReturnsReportView data={returnsData} />;
     }
-    if (activeTab === "inventoryValuation") return <InventoryValuationReportView inventorySummary={inventorySummary} singleCategoryMode={singleCategoryMode} />;
-    if (activeTab === "cashFlow") return <CashFlowReportView data={reportData} />;
-    if (activeTab === "profitLoss") return <ProfitAndLossReportView data={reportData} />;
-    if (activeTab === "creditAging") return <AgingReportView data={reportData} kind="customer" />;
-    if (activeTab === "supplierPayables") return <AgingReportView data={reportData} kind="supplier" />;
-    if (activeTab === "customerBehavior") return <CustomerBehaviorReportView data={reportData} />;
-    if (activeTab === "performanceComparison") return <CashierBranchComparisonView cashierData={comparisonData.cashiers} branchData={comparisonData.branches} />;
-    if (activeTab === "commercialIntelligence") return <CommercialIntelligenceView promotions={commercialData.promotions} warranty={commercialData.warranty} returnsData={returnsData} />;
-    if (activeTab === "exceptions") return <ExceptionCenterView data={reportData} />;
-    if (activeTab === "stockHealth") return <StockHealthReportView summary={stockHealthSummary} data={reportData} />;
-    if (activeTab === "expiredStock") return (
+    if (safeActiveTab === "inventoryValuation") return <InventoryValuationReportView inventorySummary={inventorySummary} singleCategoryMode={singleCategoryMode} />;
+    if (safeActiveTab === "cashFlow") return <CashFlowReportView data={reportData} />;
+    if (safeActiveTab === "profitLoss") return <ProfitAndLossReportView data={reportData} />;
+    if (safeActiveTab === "creditAging") return <AgingReportView data={reportData} kind="customer" />;
+    if (safeActiveTab === "supplierPayables") return <AgingReportView data={reportData} kind="supplier" />;
+    if (safeActiveTab === "customerBehavior") return <CustomerBehaviorReportView data={reportData} />;
+    if (safeActiveTab === "performanceComparison") return <CashierBranchComparisonView cashierData={comparisonData.cashiers} branchData={comparisonData.branches} />;
+    if (safeActiveTab === "commercialIntelligence") return <CommercialIntelligenceView promotions={commercialData.promotions} warranty={commercialData.warranty} returnsData={returnsData} canReadReturns={hasPermission(user, "VIEW_RETURNS_REPORTS") && canOpenPath("/reports/returns")} />;
+    if (safeActiveTab === "exceptions") return <ExceptionCenterView data={reportData} />;
+    if (safeActiveTab === "stockHealth") return <StockHealthReportView summary={stockHealthSummary} data={reportData} />;
+    if (safeActiveTab === "expiredStock") return (
       <ExpiredStockReportView
         summary={stockHealthSummary}
         data={reportData}
@@ -1071,21 +1108,21 @@ const Reports = ({ mode = "basic" }) => {
           onPageChange: (value) => setExpiredStockOptions((current) => ({ ...current, page: value })),
         }}
         onRefresh={() => generateReport("expiredStock")}
-        onExport={handleExcelExport}
+        onExport={canQueueActiveExport ? handleExcelExport : null}
       />
     );
-    if (activeTab === "demandForecast") return <DemandForecastReportView summary={forecastSummary} accuracy={forecastAccuracy} data={reportData} options={forecastOptions} lookups={forecastLookups} onOptionsChange={(next) => { setForecastOptions(next); setLoadedTab(null); }} onRefresh={() => generateReport("demandForecast")} onExport={async () => { const categoryParams = getCategoryFilterParams(forecastOptions.categoryId, singleCategoryMode); await reportsAPI.createExportJob({ reportType: "DEMAND_FORECAST", branchId: selectedBranchId || null, ...forecastOptions, ...categoryParams, supplierId: forecastOptions.supplierId || null, confidence: forecastOptions.confidence || null }); await loadExportJobs(); toast.success("Forecast export queued"); }} onSchedule={async (schedule) => { const categoryParams = getCategoryFilterParams(forecastOptions.categoryId, singleCategoryMode); await reportsAPI.createReportSchedule({ report: { reportType: "DEMAND_FORECAST", branchId: selectedBranchId || null, ...forecastOptions, ...categoryParams, supplierId: forecastOptions.supplierId || null, confidence: forecastOptions.confidence || null }, ...schedule }); await loadReportSchedules(); toast.success("Recurring forecast scheduled"); }} />;
+    if (safeActiveTab === "demandForecast") return <DemandForecastReportView summary={forecastSummary} accuracy={forecastAccuracy} data={reportData} options={forecastOptions} lookups={forecastLookups} onOptionsChange={(next) => { setForecastOptions(next); setLoadedTab(null); }} onRefresh={() => generateReport("demandForecast")} onExport={canQueueActiveExport ? async () => { const categoryParams = getCategoryFilterParams(forecastOptions.categoryId, singleCategoryMode); await reportsAPI.createExportJob({ reportType: "DEMAND_FORECAST", branchId: selectedBranchId || null, ...forecastOptions, ...categoryParams, supplierId: forecastOptions.supplierId || null, confidence: forecastOptions.confidence || null }); await loadExportJobs(); toast.success("Forecast export queued"); } : null} onSchedule={canManageReportSchedules ? async (schedule) => { const categoryParams = getCategoryFilterParams(forecastOptions.categoryId, singleCategoryMode); await reportsAPI.createReportSchedule({ report: { reportType: "DEMAND_FORECAST", branchId: selectedBranchId || null, ...forecastOptions, ...categoryParams, supplierId: forecastOptions.supplierId || null, confidence: forecastOptions.confidence || null }, ...schedule }); await loadReportSchedules(); toast.success("Recurring forecast scheduled"); } : null} />;
     return null;
   };
 
   // On the frame the `mode` prop changes, visibleTabs and the page title recompute
-  // during render, but activeTab only catches up in an effect. loadedTab ===
-  // activeTab was therefore still true against the OUTGOING tab, so the previous
+  // during render, but safeActiveTab only catches up in an effect. loadedTab ===
+  // safeActiveTab was therefore still true against the OUTGOING tab, so the previous
   // report's content rendered for one frame underneath the incoming report's
   // title. Requiring the loaded tab to belong to the current mode closes that gap
   // in the same render, with no extra state.
-  const loadedTabInCurrentMode = visibleTabs.some((tab) => tab.id === loadedTab);
-  const hasActiveReportData = loadedTab === activeTab && loadedTabInCurrentMode;
+  const loadedTabInCurrentMode = accessibleTabs.some((tab) => tab.id === loadedTab);
+  const hasActiveReportData = loadedTab === safeActiveTab && loadedTabInCurrentMode;
   // Data is loaded, but for a report that is no longer on screen. We are between
   // routes. Show the spinner rather than the "choose a report type" empty state,
   // which would otherwise flash instead.
@@ -1101,7 +1138,7 @@ const Reports = ({ mode = "basic" }) => {
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {hasActiveReportData && !isPagedTab && (
+          {canExportReports && hasActiveReportData && !isPagedTab && (
             <>
               <Button variant="outline" size="sm" onClick={exportChartAsImage} disabled={!!exporting}>
                 <PieIcon size={16} className="mr-2" /> {exporting === "image" ? "Saving..." : "Save Image"}
@@ -1188,12 +1225,12 @@ const Reports = ({ mode = "basic" }) => {
             </div>
           </div>
 
-          {isPagedTab && !["shiftSummary", "stockMovement", "stockTransfers", "grnPurchases"].includes(activeTab) && (
+          {isPagedTab && !["shiftSummary", "stockMovement", "stockTransfers", "grnPurchases"].includes(safeActiveTab) && (
             <div className="mt-4 grid grid-cols-1 gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-4">
               <CustomSelect
                 value={filters[activeSortKey]}
                 onChange={(value) => handleFilterChange(activeSortKey, value)}
-                options={sortOptionsByTab[activeTab]}
+                options={sortOptionsByTab[safeActiveTab]}
                 buttonClassName="h-[38px] py-0 font-semibold shadow-sm focus:ring-accent"
               />
               <CustomSelect
@@ -1202,7 +1239,7 @@ const Reports = ({ mode = "basic" }) => {
                 options={sortDirectionOptions}
                 buttonClassName="h-[38px] py-0 font-semibold shadow-sm focus:ring-accent"
               />
-              {activeTab === "productPerformance" && (
+              {safeActiveTab === "productPerformance" && (
                 <CustomSelect
                   value={filters.itemType}
                   onChange={(value) => handleFilterChange("itemType", value)}
@@ -1210,7 +1247,7 @@ const Reports = ({ mode = "basic" }) => {
                   buttonClassName="h-[38px] py-0 font-semibold shadow-sm focus:ring-accent"
                 />
               )}
-              {activeTab === "salesReport" && (
+              {safeActiveTab === "salesReport" && (
                 <CustomSelect
                   value={filters.orderType}
                   onChange={(value) => handleFilterChange("orderType", value)}
@@ -1223,14 +1260,14 @@ const Reports = ({ mode = "basic" }) => {
         </div>
       </Card>}
 
-      {visibleTabs.length > 1 && (
+      {accessibleTabs.length > 1 && (
         <div className="page-section-enter flex flex-wrap gap-2 border-b border-slate-200 pb-2">
-          {visibleTabs.map((tab) => (
+          {accessibleTabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
               className={`report-tab-chip flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all ${
-                activeTab === tab.id ? "bg-accent text-white shadow-md" : "text-slate-600 hover:bg-slate-100"
+                safeActiveTab === tab.id ? "bg-accent text-white shadow-md" : "text-slate-600 hover:bg-slate-100"
               }`}
             >
               <tab.icon size={16} /> {tab.label}
@@ -1244,7 +1281,13 @@ const Reports = ({ mode = "basic" }) => {
             a tab. On a refresh of the tab you are already viewing, the previous
             render is held at reduced opacity instead, so the layout does not jump
             and the report is not unmounted mid-fetch. */}
-        {(loading || isSwitchingReport) && !hasActiveReportData ? (
+        {!safeActiveTab ? (
+          <div role="status" className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 py-20 text-center">
+            <PieIcon size={48} className="mx-auto mb-4 text-slate-500" />
+            <h3 className="text-lg font-semibold text-slate-700">Report access changed</h3>
+            <p className="text-slate-500">You no longer have permission to view this report.</p>
+          </div>
+        ) : (loading || isSwitchingReport) && !hasActiveReportData ? (
           <div className="flex h-64 items-center justify-center">
             <LoadingSpinner size="lg" text="Analyzing data..." />
           </div>
@@ -1268,14 +1311,14 @@ const Reports = ({ mode = "basic" }) => {
                   Updating…
                 </span>
               )}
-              {isPagedTab && (
+              {isPagedTab && canQueueActiveExport && (
                 <Button variant="outline" size="sm" onClick={handleExcelExport}>
                   <Download size={16} className="mr-2" /> Export Excel
                 </Button>
               )}
             </div>
 
-            {isPagedTab && (
+            {isPagedTab && canManageReportSchedules && (
               <Card className="p-4">
                 <h3 className="text-sm font-black text-slate-800">Schedule This Report</h3>
                 <p className="mt-1 text-xs text-slate-500">Generate the current filtered report automatically and optionally email it.</p>
@@ -1299,7 +1342,7 @@ const Reports = ({ mode = "basic" }) => {
               </Card>
             )}
 
-            {isPagedTab && exportJobs.length > 0 && (
+            {isPagedTab && canQueueAnyExport && exportJobs.length > 0 && (
               <Card className="p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -1332,7 +1375,7 @@ const Reports = ({ mode = "basic" }) => {
               <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-50/60 px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <h2 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
-                    {allTabs.find((tab) => tab.id === activeTab)?.label || "Report"}
+                    {allTabs.find((tab) => tab.id === safeActiveTab)?.label || "Report"}
                   </h2>
                   <p className="mt-1 text-xs font-medium text-slate-500 sm:text-sm">{["creditAging", "supplierPayables", "stockHealth", "expiredStock"].includes(mode) ? "Current position as of generation time" : `Period: ${datePreset === "allTime" ? "All Time" : `${dateRange.from} to ${dateRange.to}`}`}</p>
                 </div>

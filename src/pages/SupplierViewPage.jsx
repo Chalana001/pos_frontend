@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Building2, Calendar, ChevronRight, CreditCard, Landmark, Mail, Pencil, Phone, Truck, UserRound } from "lucide-react";
 import { toast } from "react-hot-toast";
@@ -16,20 +16,22 @@ const SupplierViewPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canManageSuppliers = hasPermission(user?.role, "MANAGE_SUPPLIERS");
+  const canManageSuppliers = hasPermission(user, "MANAGE_SUPPLIERS");
+  const canViewPurchaseHistory = hasPermission(user, "VIEW_PURCHASES");
+  const canCreatePurchase = hasPermission(user, "NEW_PURCHASE");
   const [supplier, setSupplier] = useState(null);
   const [purchases, setPurchases] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [supplierResponse, purchasesResponse] = await Promise.all([
-        suppliersAPI.getById(id),
-        purchasesAPI.list({ supplierId: id, page: 0, size: 50 }),
-      ]);
+      const supplierResponse = await suppliersAPI.getById(id);
+      const purchasesResponse = canViewPurchaseHistory
+        ? await purchasesAPI.list({ supplierId: id, page: 0, size: 50 })
+        : null;
       setSupplier(supplierResponse.data);
-      setPurchases(purchasesResponse.data?.content || []);
+      setPurchases(purchasesResponse?.data?.content || []);
     } catch (error) {
       console.error("Failed to load supplier", error);
       toast.error("Failed to load supplier");
@@ -37,12 +39,11 @@ const SupplierViewPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [canViewPurchaseHistory, id, navigate]);
 
   useEffect(() => {
     loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [loadData]);
 
   if (loading && !supplier) {
     return (
@@ -161,16 +162,16 @@ const SupplierViewPage = () => {
         )}
       </Card>
 
-      <Card className="sales-panel-enter overflow-hidden p-0" style={{ animationDelay: "170ms" }}>
+      {canViewPurchaseHistory && <Card className="sales-panel-enter overflow-hidden p-0" style={{ animationDelay: "170ms" }}>
         <div className="border-b border-slate-100 bg-slate-50/50 p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-lg font-bold text-slate-800">Purchase History</h2>
               <p className="text-sm text-slate-500">{purchases.length} recent invoices</p>
             </div>
-            <Button onClick={() => navigate("/purchases/new")} className="w-full justify-center sm:w-auto">
+            {canCreatePurchase && <Button onClick={() => navigate("/purchases/new")} className="w-full justify-center sm:w-auto">
               New Purchase
-            </Button>
+            </Button>}
           </div>
         </div>
 
@@ -239,7 +240,7 @@ const SupplierViewPage = () => {
             </tbody>
           </table>
         </div>
-      </Card>
+      </Card>}
     </div>
   );
 };

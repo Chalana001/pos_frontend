@@ -17,7 +17,7 @@ import { hasPermission } from "../utils/permissions";
 const SuppliersPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canManageSuppliers = hasPermission(user?.role, "MANAGE_SUPPLIERS");
+  const canManageSuppliers = hasPermission(user, "MANAGE_SUPPLIERS");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [suppliers, setSuppliers] = useState([]);
@@ -110,9 +110,9 @@ const SuppliersPage = () => {
           <h1 className="text-3xl font-bold text-slate-800">Suppliers</h1>
           <p className="mt-1 text-sm text-slate-500">View supplier balances and purchase history.</p>
         </div>
-        <Button onClick={() => navigate("/suppliers/new")} className="w-full justify-center sm:w-auto">
+        {canManageSuppliers && <Button onClick={() => navigate("/suppliers/new")} className="w-full justify-center sm:w-auto">
           <Plus size={18} className="mr-2" /> New Supplier
-        </Button>
+        </Button>}
       </div>
 
       <Card className="sales-panel-enter sales-panel-hover overflow-hidden border border-slate-200 p-0" style={{ animationDelay: "90ms" }}>

@@ -35,8 +35,9 @@ const Expenses = () => {
   const canViewExpenseTypes = hasPermission(user, "VIEW_EXPENSE_TYPES");
   const isCashier = user?.authorization?.roleKey === "CASHIER"
     || (!user?.authorization?.effectivePermissionKeys && user?.role === "CASHIER");
-  const canToggleDrawerExpense = hasPermission(user, "VIEW_APP_CONFIGURATION");
-  const canFilterExpensesByUser = hasPermission(user, "VIEW_CASH_DROPS");
+  const canRecordExpenses = hasPermission(user, "RECORD_EXPENSES");
+  const canToggleDrawerExpense = canRecordExpenses;
+  const canFilterExpensesByUser = hasPermission(user, "VIEW_EXPENSES") && !isCashier;
   const hasActiveShift = Array.isArray(activeShift) ? activeShift.length > 0 : !!activeShift;
 
   const today = getLocalDateString();
@@ -289,7 +290,7 @@ const Expenses = () => {
           <p className="text-sm text-slate-500 mt-1">Track drawer and branch expenses by date, category, and user.</p>
         </div>
 
-        <Button
+        {canRecordExpenses && <Button
           onClick={() => setShowModal(true)}
           disabled={(isCashier && !hasActiveShift) || activeExpenseTypes.length === 0}
           className={(isCashier && !hasActiveShift) || activeExpenseTypes.length === 0 ? "opacity-50 cursor-not-allowed" : ""}
@@ -297,7 +298,7 @@ const Expenses = () => {
         >
           <Plus size={20} className="mr-2" />
           Record Expense
-        </Button>
+        </Button>}
       </div>
 
       {isCashier && !hasActiveShift && (
@@ -422,7 +423,7 @@ const Expenses = () => {
         </Card>
       </div>
 
-      <Modal isOpen={showModal} onClose={handleCloseModal} title="Record Expense">
+      {canRecordExpenses && <Modal isOpen={showModal} onClose={handleCloseModal} title="Record Expense">
         <form onSubmit={handleSubmit} className="space-y-4">
           {canToggleDrawerExpense && hasActiveShift && (
             <div className="page-section-enter flex items-center gap-2 rounded-lg border border-slate-200 bg-accent-soft p-3" style={{ animationDelay: "60ms" }}>
@@ -480,7 +481,7 @@ const Expenses = () => {
             <Button type="button" variant="secondary" onClick={handleCloseModal}>Cancel</Button>
           </div>
         </form>
-      </Modal>
+      </Modal>}
     </div>
   );
 };

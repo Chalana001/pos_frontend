@@ -13,11 +13,12 @@ import DatePicker from "../components/common/DatePicker";
 import PanelResizeHandle from "../components/common/PanelResizeHandle";
 import { suppliersAPI } from "../api/suppliers.api";
 import { itemsAPI } from "../api/items.api";
-import { branchesAPI } from "../api/branches.api";
 import { purchasesAPI } from "../api/purchases.api";
 import { Plus, Trash2, Save, Copy, Search, Pencil, Check, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
+import { useBranch } from "../context/BranchContext";
+import { hasPermission } from "../utils/permissions";
 import { ItemType } from "../utils/constants";
 import { formatCurrency, formatDate, getLocalDateString } from "../utils/formatters";
 import { useSearchOnType } from "../hooks/useSearchOnType";
@@ -104,14 +105,14 @@ const getCashSourceLabel = (value) => {
 const PurchaseFormPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const isManager = user?.role === "MANAGER";
+  const { branches, scopeMode, selectedBranchId } = useBranch();
+  const canManageSuppliers = hasPermission(user, "MANAGE_SUPPLIERS");
 
   // 🚀 Refs
   const firstQtyInputRef = useRef(null);
   const panelsContainerRef = useRef(null);
 
   // --- HEADER DATA ---
-  const [branches, setBranches] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [suppliersLoading, setSuppliersLoading] = useState(false);
 
@@ -246,10 +247,6 @@ const PurchaseFormPage = () => {
   };
 
   const formatStockQty = (item) => formatDisplayStockQuantity(item);
-
-  useEffect(() => {
-    loadInitialData();
-  }, []);
 
   // Pull the bill being corrected into the form. Runs after branches load so each line can
   // carry its branch name, and only once, a re-run would duplicate every line.
@@ -401,18 +398,6 @@ const PurchaseFormPage = () => {
     setIsResizingPanels(true);
   };
 
-  const loadInitialData = async () => {
-    try {
-      const branchRes = await branchesAPI.getAll();
-      const branchList = branchRes.data || [];
-      setBranches(isManager
-        ? branchList.filter((branch) => Number(branch.id) === Number(user?.branchId))
-        : branchList);
-    } catch (e) {
-      toast.error("Failed to load branches");
-    }
-  };
-
   // Suppliers are read when the picker is opened, never once on mount.
   //
   // The list used to be fetched when the page loaded and then kept, so a supplier created
@@ -467,7 +452,7 @@ const PurchaseFormPage = () => {
       return;
     }
     try {
-      const purchaseBranchId = isManager ? user?.branchId : 0;
+      const purchaseBranchId = scopeMode === "ALL" ? 0 : selectedBranchId;
       const res = await itemsAPI.searchForPurchase(q, purchaseBranchId);
       if (currentSearchRef.current === q) {
         setSearchResults(res.data || []);
@@ -496,7 +481,7 @@ const PurchaseFormPage = () => {
     currentSearchRef.current = "__ENTER__";
 
     try {
-      const purchaseBranchId = isManager ? user?.branchId : 0;
+      const purchaseBranchId = scopeMode === "ALL" ? 0 : selectedBranchId;
       const res = await itemsAPI.getByBarcode(q, purchaseBranchId);
       if (currentSearchRef.current === "__ENTER__") {
         selectItem(res.data);
@@ -940,13 +925,13 @@ const PurchaseFormPage = () => {
                     onOpen={loadSuppliers}
                   />
                 </div>
-                <Button
+                {canManageSuppliers && <Button
                   onClick={() => setShowSupplierModal(true)}
                   variant="secondary"
                   className="shrink-0 px-3"
                 >
                   <Plus size={18} />
-                </Button>
+                </Button>}
               </div>
             </div>
 

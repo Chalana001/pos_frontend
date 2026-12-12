@@ -8,6 +8,7 @@ export const ordersAPI = {
     api.post('/orders', data, idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined),
   importOfflineSale: (data) => api.post('/orders/offline-import', data),
   importOfflineSalesBulk: (rows) => api.post('/orders/offline-import/bulk', rows),
+  recordOfflineQueueDecision: (data) => api.post('/offline-queue-decisions', data, { meta: { background: true } }),
   
   getAll: (params) => api.get('/orders', { params }),
   

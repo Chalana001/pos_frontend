@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "react-hot-toast";
 
@@ -7,6 +7,8 @@ import Card from "../components/common/Card";
 import Button from "../components/common/Button";
 import CustomSelect from "../components/common/CustomSelect";
 import LoadingSpinner from "../components/common/LoadingSpinner";
+import { useAuth } from "../context/AuthContext";
+import { hasPermission } from "../utils/permissions";
 
 const INITIAL_FORM = {
   id: null,
@@ -23,20 +25,20 @@ const periodUnitOptions = [
 ];
 
 const WarrantySettingsPage = () => {
+  const { user } = useAuth();
+  const canManageTemplates = hasPermission(user, "MANAGE_WARRANTY_SETTINGS");
   const [templates, setTemplates] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
-  useEffect(() => {
-    loadTemplates();
-  }, []);
-
-  const loadTemplates = async () => {
+  const loadTemplates = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await warrantyTemplatesAPI.list();
+      const response = canManageTemplates
+        ? await warrantyTemplatesAPI.list()
+        : await warrantyTemplatesAPI.listActive();
       setTemplates(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error("Failed to load warranty templates", error);
@@ -45,7 +47,11 @@ const WarrantySettingsPage = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [canManageTemplates]);
+
+  useEffect(() => {
+    loadTemplates();
+  }, [loadTemplates]);
 
   const resetForm = () => setForm(INITIAL_FORM);
 
@@ -120,8 +126,8 @@ const WarrantySettingsPage = () => {
         <p className="mt-1 text-sm text-slate-500">Create reusable periods that appear in the POS cart warranty dropdown.</p>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(360px,440px)_minmax(0,1fr)]">
-        <Card
+      <div className={`grid gap-6 ${canManageTemplates ? "xl:grid-cols-[minmax(360px,440px)_minmax(0,1fr)]" : "grid-cols-1"}`}>
+        {canManageTemplates && <Card
           className="admin-panel-card"
           title={form.id ? "Edit Warranty Period" : "Add Warranty Period"}
           style={{ animationDelay: "90ms" }}
@@ -186,7 +192,7 @@ const WarrantySettingsPage = () => {
               {saving ? "Saving..." : form.id ? "Update Period" : "Add Period"}
             </Button>
           </div>
-        </Card>
+        </Card>}
 
         <Card className="sales-panel-enter overflow-hidden p-0" style={{ animationDelay: "130ms" }}>
           {loading ? (
@@ -232,23 +238,25 @@ const WarrantySettingsPage = () => {
                         </td>
                         <td className="app-table-cell">
                           <div className="flex justify-end gap-2">
-                            <button aria-label="Edit warranty period"
-                              type="button"
-                              onClick={() => handleEdit(template)}
-                              className="rounded-lg bg-slate-50 p-2 text-slate-500 transition hover:text-accent"
-                              title="Edit warranty period"
-                            >
-                              <Pencil size={16} />
-                            </button>
-                            <button aria-label="Delete warranty period"
-                              type="button"
-                              onClick={() => handleDelete(template.id)}
-                              disabled={deletingId === template.id}
-                              className="rounded-lg bg-slate-50 p-2 text-slate-500 transition hover:text-danger disabled:opacity-50"
-                              title="Delete warranty period"
-                            >
-                              <Trash2 size={16} />
-                            </button>
+                            {canManageTemplates && <>
+                              <button aria-label="Edit warranty period"
+                                type="button"
+                                onClick={() => handleEdit(template)}
+                                className="rounded-lg bg-slate-50 p-2 text-slate-500 transition hover:text-accent"
+                                title="Edit warranty period"
+                              >
+                                <Pencil size={16} />
+                              </button>
+                              <button aria-label="Delete warranty period"
+                                type="button"
+                                onClick={() => handleDelete(template.id)}
+                                disabled={deletingId === template.id}
+                                className="rounded-lg bg-slate-50 p-2 text-slate-500 transition hover:text-danger disabled:opacity-50"
+                                title="Delete warranty period"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </>}
                           </div>
                         </td>
                       </tr>

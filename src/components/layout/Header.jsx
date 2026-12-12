@@ -21,7 +21,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import BranchSelector from './BranchSelector';
-import { canAccessAllBranches } from '../../utils/permissions';
 import LanguageSelector from './LanguageSelector';
 import ThemeSelector from './ThemeSelector';
 import { useLanguage } from '../../context/LanguageContext';
@@ -37,7 +36,6 @@ import { customersAPI } from '../../api/customers.api';
 import { stockAPI } from '../../api/stock.api';
 import { getOfflineSales, getOfflineSalesCount, OFFLINE_EVENTS } from '../../offline/db';
 import { APP_VERSION } from '../../data/versionHistory';
-import { isSingleBranchPlan } from '../../utils/subscriptionFeatures';
 
 const formatPlanName = (name) => {
   const labels = {
@@ -228,7 +226,6 @@ const Header = ({ onOpenSidebar }) => {
   const toolbarItemClass =
     'inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50';
   const hideBranchSelector = location.pathname.startsWith('/purchases');
-  const shouldHideBranchSelectorForPlan = isSingleBranchPlan(user?.planName);
 
   const getNotificationDismissKey = (notification) => `${notification.id}:${notification.message}`;
 
@@ -339,7 +336,7 @@ const Header = ({ onOpenSidebar }) => {
             <Menu size={20} />
           </button>
 
-          {canAccessAllBranches(user.role) && !hideBranchSelector && !shouldHideBranchSelectorForPlan && <BranchSelector />}
+          {selectedBranchId > 0 && !hideBranchSelector && <BranchSelector />}
         </div>
 
         <div className="page-section-enter flex shrink-0 items-center justify-end gap-2" style={{ animationDelay: '120ms' }}>

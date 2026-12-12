@@ -63,6 +63,8 @@ const formatDateTime = (value) => {
 const ItemsPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const canManageItems = hasPermission(user, "MANAGE_ITEMS");
+  const canDeleteItems = hasPermission(user, "DELETE_ITEMS");
   const { configuration } = useAppConfiguration();
   const singleCategoryMode = configuration?.categoryMode === "SINGLE_CATEGORY";
   const kotEnabled = configuration?.kotEnabled !== false;
@@ -364,7 +366,7 @@ const ItemsPage = () => {
     {
       header: "Actions",
       render: (i) =>
-        hasPermission(user.role, "MANAGE_ITEMS") ? (
+        canManageItems ? (
           <div className="flex items-center gap-1">
             <button aria-label="Edit"
               onClick={() => navigate(`/items/${i.id}/edit`)}
@@ -373,17 +375,17 @@ const ItemsPage = () => {
             >
               <Edit size={18} />
             </button>
-            <button aria-label="Delete"
+            <button aria-label={canDeleteItems ? "Delete" : "Deactivate"}
               onClick={() => openDeleteModal(i)}
               className="p-1.5 text-danger hover:bg-danger-soft rounded transition-colors"
-              title="Delete"
+              title={canDeleteItems ? "Delete" : "Deactivate"}
             >
               <Trash2 size={18} />
             </button>
           </div>
         ) : null,
     },
-  ], [navigate, singleCategoryMode, user.role]);
+  ], [canDeleteItems, canManageItems, kotEnabled, navigate, singleCategoryMode]);
 
   const categoryOptions = [
     { value: "", label: "All Categories" },
@@ -409,7 +411,7 @@ const ItemsPage = () => {
             <p className="text-slate-500 text-sm">Manage products and pricing</p>
         </div>
 
-        {hasPermission(user.role, "MANAGE_ITEMS") && (
+        {canManageItems && (
           <Button onClick={() => navigate("/items/new")}>
             <Plus size={20} className="mr-2" />
             Add Item
@@ -578,13 +580,13 @@ const ItemsPage = () => {
       <ConfirmDialog
         isOpen={deleteModalOpen}
         onClose={closeDeleteModal}
-        onConfirm={deleteCheck?.canDelete ? handlePermanentDelete : handleDeactivate}
+        onConfirm={deleteCheck?.canDelete && canDeleteItems ? handlePermanentDelete : handleDeactivate}
         title="Delete Item"
         size="md"
         busy={deleteLoading}
         confirmDisabled={!deleteCheck?.canDelete && !deleteCheck?.itemId}
         confirmLabel={
-          deleteCheck?.canDelete
+          deleteCheck?.canDelete && canDeleteItems
             ? (deleteLoading ? "Deleting..." : "Delete Permanently")
             : (deleteLoading ? "Deactivating..." : "Deactivate Instead")
         }

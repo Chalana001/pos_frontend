@@ -168,7 +168,7 @@ const AppConfigurationPage = () => {
       path: '/dining-tables',
       icon: Table2,
       visible:
-        user?.role === 'ADMIN'
+        hasPermission(user, 'MANAGE_DINING_TABLES')
         && hasPlanFeature(user?.planName, 'DINING_TABLES')
         && configuration.tableManagementEnabled,
     },

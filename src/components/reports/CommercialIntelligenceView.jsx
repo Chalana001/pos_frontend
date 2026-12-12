@@ -12,8 +12,9 @@ const MetricGrid = ({ metrics, tone = "neutral" }) => (
   </div>
 );
 
-export default function CommercialIntelligenceView({ promotions, returnsData, warranty }) {
+export default function CommercialIntelligenceView({ promotions, returnsData, warranty, canReadReturns = true }) {
   const [tab, setTab] = useState("promotions");
+  const activeTab = !canReadReturns && tab === "returns" ? "promotions" : tab;
   const promos = Array.isArray(promotions) ? promotions : [];
   const warranties = Array.isArray(warranty?.items) ? warranty.items : [];
   const promoDiscount = promos.reduce((sum, row) => sum + Number(row.totalDiscountGiven || 0), 0);
@@ -24,8 +25,8 @@ export default function CommercialIntelligenceView({ promotions, returnsData, wa
   const pct = (value) => (value == null ? "-" : `${Number(value) > 0 ? "+" : ""}${Number(value).toFixed(1)}%`);
 
   return <div className="space-y-6">
-    <div className="flex flex-wrap gap-2">{[["promotions", "Promotions"], ["returns", "Returns"], ["warranty", "Warranty"]].map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${tab === id ? "bg-accent text-white" : "bg-slate-100"}`}>{label}</button>)}</div>
-    {tab === "promotions" && <>
+    <div className="flex flex-wrap gap-2">{[["promotions", "Promotions"], ...(canReadReturns ? [["returns", "Returns"]] : []), ["warranty", "Warranty"]].map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold ${activeTab === id ? "bg-accent text-white" : "bg-slate-100"}`}>{label}</button>)}</div>
+    {activeTab === "promotions" && <>
       <MetricGrid tone="neutral" metrics={[["Promotions Used", promos.length], ["Times Applied", promos.reduce((sum, row) => sum + Number(row.timesApplied || 0), 0)], ["Discount Given", formatCurrency(promoDiscount)], ["Revenue On Those Sales", formatCurrency(promoRevenue)]]} />
       <MetricGrid tone="neutral" metrics={[["Margin Before", formatCurrency(marginBefore)], ["Margin After", formatCurrency(marginAfter)], ["Margin Given Up", formatCurrency(marginBefore - marginAfter)], ["Share Of Margin", marginBefore > 0 ? `${(((marginBefore - marginAfter) / marginBefore) * 100).toFixed(1)}%` : "-"]]} />
       <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">Covers item, category, bill and customer promotions, and a line two promotions stacked on counts for each. Revenue is turnover on the sales a promotion appeared on. Not uplift: the customer may have bought the same basket anyway. Basket lift compares those sales against ones no promotion touched in the same period, which is an indication rather than a controlled test.</p>
@@ -42,8 +43,8 @@ export default function CommercialIntelligenceView({ promotions, returnsData, wa
         { header: "Codes used", render: (row) => Number(row.codesIssued || 0) === 0 ? "-" : `${row.codesUsed}/${row.codesIssued} (${Number(row.codeRedemptionRatePercent || 0).toFixed(0)}%)` },
       ]} data={promos} onRowClick={() => open('/promotions')} /></Card>
     </>}
-    {tab === "returns" && <><MetricGrid tone="neutral" metrics={[["Sale Returns", returnsData?.summary?.saleReturnCount || 0], ["Sale Return Value", formatCurrency(returnsData?.summary?.saleReturnTotal || 0)], ["Purchase Returns", returnsData?.summary?.purchaseReturnCount || 0], ["Return Rate", `${Number(returnsData?.summary?.returnRate || 0).toFixed(1)}%`]]} /><button onClick={() => open('/reports/returns')} className="rounded-xl bg-accent px-4 py-3 font-bold text-white">Open Detailed Returns Report</button></>}
-    {tab === "warranty" && <>
+    {canReadReturns && activeTab === "returns" && <><MetricGrid tone="neutral" metrics={[["Sale Returns", returnsData?.summary?.saleReturnCount || 0], ["Sale Return Value", formatCurrency(returnsData?.summary?.saleReturnTotal || 0)], ["Purchase Returns", returnsData?.summary?.purchaseReturnCount || 0], ["Return Rate", `${Number(returnsData?.summary?.returnRate || 0).toFixed(1)}%`]]} /><button onClick={() => open('/reports/returns')} className="rounded-xl bg-accent px-4 py-3 font-bold text-white">Open Detailed Returns Report</button></>}
+    {activeTab === "warranty" && <>
       <MetricGrid tone="neutral" metrics={[["Warranties", warranty?.totalWarranties || 0], ["Active", warranty?.totalActive || 0], ["Claimed", warranty?.totalClaimed || 0], ["Expired", warranty?.totalExpired || 0]]} />
       <div className="space-y-3 md:hidden">{warranties.map((row) => <button key={row.itemId} onClick={() => open('/warranties')} className="w-full rounded-xl border p-4 text-left"><p className="font-black">{row.itemName}</p><p className="mt-1 text-xs text-slate-500">{row.barcode || "No barcode"}</p><div className="mt-3 grid grid-cols-2 gap-2 text-sm"><p>Total: <b>{row.totalWarranties}</b></p><p>Active: <b>{row.activeCount}</b></p><p>Claimed: <b>{row.claimedCount}</b></p><p>Expired: <b>{row.expiredCount}</b></p></div></button>)}</div>
       <Card className="admin-panel-card hidden overflow-hidden p-0 md:block" title="Warranty Risk by Item"><Table columns={[{ header: "Item", render: (row) => <div><p className="font-bold">{row.itemName}</p><p className="text-xs text-slate-500">{row.barcode}</p></div> }, { header: "Total", accessor: "totalWarranties" }, { header: "Active", accessor: "activeCount" }, { header: "Claimed", accessor: "claimedCount" }, { header: "Expired", accessor: "expiredCount" }, { header: "Void", accessor: "voidCount" }]} data={warranties} onRowClick={() => open('/warranties')} /></Card>

@@ -39,6 +39,7 @@ import ErrorBoundary from "../components/common/ErrorBoundary";
 import { BRAND_NAME_UPPER } from "../utils/branding";
 import { describeScaleBarcode, parseScalePrefixes, resolveScaleSale } from "../utils/scaleBarcode";
 import { getConfigurableFeatureAvailability, hasPlanFeature } from "../utils/subscriptionFeatures";
+import { getModuleState } from "../utils/moduleAccess";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import {
   STOCK_BASE_UNITS_PER_UNIT,
@@ -2585,6 +2586,7 @@ const POS = () => {
         }));
         await addOfflineSale({
           clientSaleId,
+          tenantId: getModuleState().tenantId,
           invoiceNo: offlineInvoiceNo,
           localOnly: isFreeLocalSalesPlan,
           branchId: effectiveBranchId,

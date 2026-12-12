@@ -89,14 +89,39 @@ class PosOfflineDatabase extends Dexie {
       cachedPaymentMethods: "code, active, sortOrder",
       appMeta: "key",
     });
+
+    // v7 stores queue-decision audit events separately from sale payloads. They are
+    // bound to the tenant and actor that made the local change and stay queued until
+    // that same identity has an authorized online session.
+    this.version(7).stores({
+      cachedItems: "[branchId+itemId], branchId, itemId, syncedAt",
+      cachedBranches: "id, active",
+      cachedUsers: "userId, username, lastSyncedAt",
+      cachedReceiptSettings: "[branchId+templateType], branchId, templateType, syncedAt",
+      offlineSales: "clientSaleId, branchId, cashierUserId, createdAt",
+      promotionBundles: "branchId, version, syncedAt",
+      formDrafts: "draftId, [kind+userId], kind, userId, updatedAt",
+      heldBills: "heldId, [userId+branchId], userId, branchId, createdAt",
+      cachedPaymentMethods: "code, active, sortOrder",
+      offlineQueueDecisionOutbox: "eventId, tenantId, actorUserId, createdAt",
+      appMeta: "key",
+    });
   }
 }
 
 export const offlineDb = new PosOfflineDatabase();
 
+const OFFLINE_QUEUE_DECISIONS_EVENT = "pos:offline-queue-decisions-updated";
+
 const emitOfflineSalesChanged = () => {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(OFFLINE_SALES_EVENT));
+  }
+};
+
+const emitOfflineQueueDecisionsChanged = () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(OFFLINE_QUEUE_DECISIONS_EVENT));
   }
 };
 
@@ -112,6 +137,7 @@ const getLocalDateKey = () => {
 
 export const OFFLINE_EVENTS = {
   OFFLINE_SALES_CHANGED: OFFLINE_SALES_EVENT,
+  QUEUE_DECISIONS_CHANGED: OFFLINE_QUEUE_DECISIONS_EVENT,
 };
 
 const sortBatchesForFifo = (batches) =>
@@ -503,10 +529,47 @@ export const updateOfflineSale = async (clientSaleId, patch) => {
   emitOfflineSalesChanged();
 };
 
+export const updateOfflineSaleWithQueueDecision = async (clientSaleId, patch, event) => {
+  await offlineDb.transaction("rw", offlineDb.offlineSales, offlineDb.offlineQueueDecisionOutbox, async () => {
+    const row = await offlineDb.offlineSales.get(clientSaleId);
+    if (!row) throw new Error("Queued sale no longer exists");
+    await offlineDb.offlineQueueDecisionOutbox.add(event);
+    await offlineDb.offlineSales.put({ ...row, ...patch });
+  });
+  emitOfflineSalesChanged();
+  emitOfflineQueueDecisionsChanged();
+};
+
 export const deleteOfflineSale = async (clientSaleId) => {
   await offlineDb.offlineSales.delete(clientSaleId);
   emitOfflineSalesChanged();
 };
+
+export const deleteOfflineSaleWithQueueDecision = async (clientSaleId, event) => {
+  const removed = await offlineDb.transaction(
+    "rw",
+    offlineDb.offlineSales,
+    offlineDb.offlineQueueDecisionOutbox,
+    async () => {
+      const row = await offlineDb.offlineSales.get(clientSaleId);
+      if (!row) return false;
+      await offlineDb.offlineQueueDecisionOutbox.add(event);
+      await offlineDb.offlineSales.delete(clientSaleId);
+      return true;
+    }
+  );
+  if (removed) {
+    emitOfflineSalesChanged();
+    emitOfflineQueueDecisionsChanged();
+  }
+  return removed;
+};
+
+export const getPendingOfflineQueueDecisions = async () =>
+  offlineDb.offlineQueueDecisionOutbox.orderBy("createdAt").toArray();
+
+export const deleteOfflineQueueDecision = async (eventId) =>
+  offlineDb.offlineQueueDecisionOutbox.delete(eventId);
 
 
 // ---------------------------------------------------------------------------- Form drafts

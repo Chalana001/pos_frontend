@@ -16,16 +16,19 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import Button from "../components/common/Button";
+import ConfirmDialog from "../components/common/ConfirmDialog";
 import CustomSelect from "../components/common/CustomSelect";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import ReceiptPrinter from "../components/pos/ReceiptPrinter";
 import {
-  deleteOfflineSale,
-  exportOfflineSales,
+  deleteOfflineSaleWithQueueDecision,
   getCachedReceiptSettings,
+  getOrCreateDeviceId,
   OFFLINE_EVENTS,
-  updateOfflineSale,
+  updateOfflineSaleWithQueueDecision,
 } from "../offline/db";
+import { createQueueDecisionEvent } from "../offline/queueDecisionAccess";
+import { getModuleState } from "../utils/moduleAccess";
 import {
   evaluateQueue,
   isBatchTracked,
@@ -35,7 +38,9 @@ import {
   sortBatchesForFifo,
 } from "../offline/sync";
 import { useAuth } from "../context/AuthContext";
+import { useBranch } from "../context/BranchContext";
 import { useShift } from "../context/ShiftContext";
+import { hasPermission } from "../utils/permissions";
 import { formatCurrency } from "../utils/formatters";
 import { PRINT_TEMPLATE_TYPES } from "../utils/receiptSettings";
 import { BRAND_NAME_UPPER } from "../utils/branding";
@@ -47,9 +52,12 @@ import {
 const OfflineSalesPage = () => {
   const { isOnline, hasOnlineSession, user } = useAuth();
   const { activeShift, loadingShift, refreshShift } = useShift();
+  const { branches } = useBranch();
   const printRef = useRef(null);
 
-  const isAdminOrManager = user?.role === "ADMIN" || user?.role === "MANAGER";
+  const allowedBranchIds = useMemo(() => branches.map((branch) => Number(branch.id)), [branches]);
+  const canImportOfflineSales = hasPermission(user, "ACCESS_POS");
+  const canReviewOtherCashiers = hasPermission(user, "MANAGE_OFFLINE_SALES_QUEUE");
 
   const [queue, setQueue] = useState({
     rows: [],
@@ -63,6 +71,8 @@ const OfflineSalesPage = () => {
   const [syncingAll, setSyncingAll] = useState(false);
   const [syncingId, setSyncingId] = useState(null);
   const [lastImportSummary, setLastImportSummary] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingRow, setDeletingRow] = useState(false);
 
   const { rows, readyRows, itemLookupByBranch, shiftMap, validationMap } = queue;
   const online = isOnline && hasOnlineSession;
@@ -76,7 +86,8 @@ const OfflineSalesPage = () => {
     try {
       const next = await evaluateQueue({
         online,
-        isAdminOrManager,
+        canReviewOtherCashiers,
+        allowedBranchIds,
         activeShift,
         currentUserId: user?.userId,
       });
@@ -88,7 +99,7 @@ const OfflineSalesPage = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [activeShift, isAdminOrManager, online, user?.userId]);
+  }, [activeShift, allowedBranchIds, canReviewOtherCashiers, online, user?.userId]);
 
 
   useEffect(() => {
@@ -132,26 +143,47 @@ const OfflineSalesPage = () => {
   };
 
   const updateBatchSelection = async (row, itemIndex, batchId) => {
+    const selectedBatchId = batchId ? Number(batchId) : null;
+    const currentBatchId = row.payload?.items?.[itemIndex]?.batchId || null;
+    if (Number(currentBatchId || 0) === Number(selectedBatchId || 0)) return;
+
     const nextPayload = structuredClone(row.payload);
-    nextPayload.items[itemIndex].batchId = batchId ? Number(batchId) : null;
+    nextPayload.items[itemIndex].batchId = selectedBatchId;
     const nextPreview = Array.isArray(row.itemsPreview) ? structuredClone(row.itemsPreview) : [];
     if (nextPreview[itemIndex]) {
-      nextPreview[itemIndex].batchId = batchId ? Number(batchId) : null;
+      nextPreview[itemIndex].batchId = selectedBatchId;
     }
 
-    await updateOfflineSale(row.clientSaleId, {
-      payload: nextPayload,
-      itemsPreview: nextPreview,
-      lastError: null,
-    });
-    setLastImportSummary(null);
-    await reloadQueue({ silent: true });
+    try {
+      const actorUserId = Number(user?.userId ?? user?.id);
+      const event = createQueueDecisionEvent({
+        tenantId: row.tenantId || getModuleState().tenantId,
+        actorUserId,
+        row,
+        action: "RESELECT",
+        deviceId: await getOrCreateDeviceId(),
+      });
+      await updateOfflineSaleWithQueueDecision(row.clientSaleId, {
+        payload: nextPayload,
+        itemsPreview: nextPreview,
+        lastError: null,
+      }, event);
+      setLastImportSummary(null);
+      await reloadQueue({ silent: true });
+    } catch (error) {
+      console.error("Failed to record offline queue reselection", error);
+      toast.error("Could not save the queue decision. The queued sale was left unchanged.");
+    }
   };
 
   // One push path for the row button, the "push ready" button and the retry button. They
   // differ only in which rows they hand over and what they say afterwards; the import,
   // the delete-on-success and the lastError bookkeeping are all in sync.pushRows.
   const runPush = async (rowsToPush, { verb, skipped = 0 }) => {
+    if (!canImportOfflineSales) {
+      toast.error("You do not have permission to import queued sales");
+      return;
+    }
     if (rowsToPush.length === 0) {
       toast.error("No queued sales are ready to import");
       return;
@@ -226,7 +258,12 @@ const OfflineSalesPage = () => {
   // only thing standing between a dead PC and losing them.
   const exportQueue = async () => {
     try {
-      const payload = await exportOfflineSales();
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        schema: "pos-offline-sales/1",
+        count: rows.length,
+        rows,
+      };
       const url = URL.createObjectURL(
         new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" })
       );
@@ -242,10 +279,35 @@ const OfflineSalesPage = () => {
     }
   };
 
-  const removeRow = async (clientSaleId) => {
-    await deleteOfflineSale(clientSaleId);
-    setLastImportSummary(null);
-    toast.success("Offline sale removed from queue");
+  const removeRow = (clientSaleId) => setDeleteTarget(clientSaleId);
+
+  const confirmRemoveRow = async () => {
+    if (!deleteTarget) return;
+    try {
+      setDeletingRow(true);
+      const row = rows.find((candidate) => candidate.clientSaleId === deleteTarget);
+      if (!row) throw new Error("Queued sale no longer exists");
+
+      const actorUserId = Number(user?.userId ?? user?.id);
+      const event = createQueueDecisionEvent({
+        tenantId: row.tenantId || getModuleState().tenantId,
+        actorUserId,
+        row,
+        action: "DISCARD",
+        deviceId: await getOrCreateDeviceId(),
+      });
+      const removed = await deleteOfflineSaleWithQueueDecision(deleteTarget, event);
+      if (!removed) throw new Error("Queued sale no longer exists");
+
+      setLastImportSummary(null);
+      setDeleteTarget(null);
+      toast.success("Offline sale removed from queue");
+    } catch (error) {
+      console.error("Failed to remove offline sale", error);
+      toast.error("Could not record the queue decision; the sale was left unchanged");
+    } finally {
+      setDeletingRow(false);
+    }
   };
 
   const printRow = async (row) => {
@@ -336,6 +398,7 @@ const OfflineSalesPage = () => {
             onClick={importAll}
             disabled={
               readyRows.length === 0 ||
+              !canImportOfflineSales ||
               !isOnline ||
               !hasOnlineSession ||
               syncingAll ||
@@ -352,6 +415,7 @@ const OfflineSalesPage = () => {
             onClick={retryFailedRows}
             disabled={
               retryableRows.length === 0 ||
+              !canImportOfflineSales ||
               !isOnline ||
               !hasOnlineSession ||
               syncingAll ||
@@ -458,6 +522,7 @@ const OfflineSalesPage = () => {
               validation.issues.map((issue) => [Number(issue.index), issue.message])
             );
             const pushDisabled =
+              !canImportOfflineSales ||
               !isOnline ||
               !hasOnlineSession ||
               !rowHasOpenShift ||
@@ -632,6 +697,16 @@ const OfflineSalesPage = () => {
           })}
         </div>
       )}
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => { if (!deletingRow) setDeleteTarget(null); }}
+        onConfirm={confirmRemoveRow}
+        title="Remove Offline Sale"
+        tone="danger"
+        confirmLabel="Remove from Queue"
+        busy={deletingRow}
+        message="This removes the only local copy of the queued sale from this device. It cannot be recovered from the server unless it was already imported."
+      />
       <ReceiptPrinter ref={printRef} />
     </div>
   );

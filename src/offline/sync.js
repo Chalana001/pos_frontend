@@ -13,6 +13,7 @@ import {
   getOfflineSales,
   updateOfflineSale,
 } from "./db";
+import { filterOfflineSalesForAccess } from "./queueAccess";
 
 /**
  * The offline queue's sync engine.
@@ -308,10 +309,10 @@ export const fetchLiveItemsForBranches = async (branchIds) => {
  * per cashier. Asking only whether "some shift is open here" would mark rows ready that
  * the server then refuses.
  */
-export const resolveShiftReadiness = async ({ branchIds, isAdminOrManager, activeShift, currentUserId }) => {
+export const resolveShiftReadiness = async ({ branchIds, canReviewOtherCashiers, activeShift, currentUserId }) => {
   if (!branchIds || branchIds.length === 0) return {};
 
-  if (!isAdminOrManager) {
+  if (!canReviewOtherCashiers) {
     const ownShiftCashierIds = hasShiftData(activeShift) ? [Number(currentUserId)] : [];
     return Object.fromEntries(branchIds.map((branchId) => [branchId, ownShiftCashierIds]));
   }
@@ -346,8 +347,9 @@ export const rowHasOpenShift = (row, shiftMap, currentUserId) => {
  * context, the sync agent runs a reachability probe. Offline, this still returns the
  * rows so the queue stays visible; nothing is ready to push.
  */
-export const evaluateQueue = async ({ online, isAdminOrManager, activeShift, currentUserId }) => {
-  const rows = await getOfflineSales();
+export const evaluateQueue = async ({ online, canReviewOtherCashiers, allowedBranchIds, activeShift, currentUserId, queueRows }) => {
+  const storedRows = queueRows || await getOfflineSales();
+  const rows = filterOfflineSalesForAccess(storedRows, { allowedBranchIds, currentUserId, canReviewOtherCashiers });
   const branchIds = [...new Set(rows.map((row) => Number(row.branchId)).filter(Boolean))];
 
   let itemsByBranch = Object.fromEntries(
@@ -361,7 +363,7 @@ export const evaluateQueue = async ({ online, isAdminOrManager, activeShift, cur
     } catch {
       // Fall back to the cached snapshot; the shortfall report is advisory either way.
     }
-    shiftMap = await resolveShiftReadiness({ branchIds, isAdminOrManager, activeShift, currentUserId });
+    shiftMap = await resolveShiftReadiness({ branchIds, canReviewOtherCashiers, activeShift, currentUserId });
   }
 
   const itemLookupByBranch = Object.fromEntries(

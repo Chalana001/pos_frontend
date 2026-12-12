@@ -137,3 +137,120 @@ test("all-branch access comes from the server scope when present", () => {
     authorization: { branchScope: { mode: "SELECTED", branchIds: [4, 9] } },
   }), false);
 });
+
+test("finance controls distinguish reading, cash-drop recording and bank administration", () => {
+  const cashDropRecorder = {
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["finance.cash-drops.record"] },
+  };
+  assert.equal(hasPermission(cashDropRecorder, "RECORD_CASH_DROPS"), true);
+  assert.equal(hasPermission(cashDropRecorder, "VIEW_CASH_DROPS"), false);
+  assert.equal(hasPermission(cashDropRecorder, "MANAGE_BANK_ACCOUNTS"), false);
+  assert.equal(hasPermission(cashDropRecorder, "ADMINISTER_BANK_ACCOUNTS"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["finance.bank-accounts.manage"] },
+  }, "ADMINISTER_BANK_ACCOUNTS"), true);
+});
+
+test("warranty screen reads and template writes use separate grants", () => {
+  const reader = {
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["warranties.read"] },
+  };
+  assert.equal(hasPermission(reader, "VIEW_WARRANTIES"), true);
+  assert.equal(hasPermission(reader, "VIEW_WARRANTY_TEMPLATES"), true);
+  assert.equal(hasPermission(reader, "MANAGE_WARRANTY_SETTINGS"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["warranties.templates.manage"] },
+  }, "MANAGE_WARRANTY_SETTINGS"), true);
+});
+
+test("dining table administration is independent of branch management", () => {
+  const reader = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["dining.tables.read"] } };
+  assert.equal(hasPermission(reader, "VIEW_DINING_TABLES"), true);
+  assert.equal(hasPermission(reader, "MANAGE_DINING_TABLES"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["dining.tables.manage"] },
+  }, "MANAGE_DINING_TABLES"), true);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["branches.manage"] },
+  }, "MANAGE_DINING_TABLES"), false);
+});
+
+test("category management and permanent item deletion are separate from item editing", () => {
+  const editor = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["catalog.items.manage"] } };
+  assert.equal(hasPermission(editor, "MANAGE_ITEMS"), true);
+  assert.equal(hasPermission(editor, "MANAGE_CATEGORIES"), false);
+  assert.equal(hasPermission(editor, "DELETE_ITEMS"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["catalog.categories.manage"] },
+  }, "MANAGE_CATEGORIES"), true);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["catalog.items.delete"] },
+  }, "DELETE_ITEMS"), true);
+});
+
+test("reorder planning and approval use separate grants", () => {
+  const manager = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["purchasing.reorder.manage"] } };
+  assert.equal(hasPermission(manager, "MANAGE_REORDER_PLANS"), true);
+  assert.equal(hasPermission(manager, "APPROVE_REORDER_PLANS"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["purchasing.reorder.approve"] },
+  }, "APPROVE_REORDER_PLANS"), true);
+});
+
+test("supplier reads, maintenance and payments use distinct grants", () => {
+  const reader = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["purchasing.suppliers.read"] } };
+  assert.equal(hasPermission(reader, "VIEW_SUPPLIERS"), true);
+  assert.equal(hasPermission(reader, "MANAGE_SUPPLIERS"), false);
+  assert.equal(hasPermission(reader, "PAY_SUPPLIERS"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["purchasing.suppliers.pay"] },
+  }, "PAY_SUPPLIERS"), true);
+});
+
+test("offline queue recovery is distinct from importing queued sales", () => {
+  const cashier = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["sales.order.create"] } };
+  assert.equal(hasPermission(cashier, "VIEW_OFFLINE_SALES_QUEUE"), true);
+  assert.equal(hasPermission(cashier, "MANAGE_OFFLINE_SALES_QUEUE"), false);
+  const supervisor = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["sales.offline.recover"] } };
+  assert.equal(hasPermission(supervisor, "VIEW_OFFLINE_SALES_QUEUE"), true);
+  assert.equal(hasPermission(supervisor, "MANAGE_OFFLINE_SALES_QUEUE"), true);
+  assert.equal(hasPermission(supervisor, "ACCESS_POS"), false);
+});
+
+test("report reads, exports and schedules use separate grants", () => {
+  const reader = { role: "CUSTOM", authorization: { effectivePermissionKeys: ["reports.view"] } };
+  assert.equal(hasPermission(reader, "VIEW_REPORTS"), true);
+  assert.equal(hasPermission({ role: "CUSTOM", authorization: { effectivePermissionKeys: ["reports.sales.read"] } }, "VIEW_SALES_REPORTS"), true);
+  assert.equal(hasPermission({ role: "CUSTOM", authorization: { effectivePermissionKeys: ["reports.sales.read"] } }, "VIEW_FINANCIAL_REPORTS"), false);
+  assert.equal(hasPermission({
+    role: "CASHIER",
+    authorization: { effectivePermissionKeys: ["reports.shift-summary.read"] },
+  }, "VIEW_SHIFT_SUMMARY_REPORT"), true);
+  assert.equal(hasPermission(reader, "VIEW_RETURNS_REPORTS"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["reports.returns.read"] },
+  }, "VIEW_RETURNS_REPORTS"), true);
+  assert.equal(hasPermission(reader, "EXPORT_REPORTS"), false);
+  assert.equal(hasPermission(reader, "MANAGE_REPORT_SCHEDULES"), false);
+  assert.equal(hasPermission({ role: "CUSTOM", authorization: { effectivePermissionKeys: ["reports.shift-summary.read"] } }, "VIEW_SHIFT_SUMMARY_REPORT"), true);
+  assert.equal(hasPermission({ role: "CUSTOM", authorization: { effectivePermissionKeys: ["reports.shift-summary.read"] } }, "VIEW_REPORTS"), false);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["reports.export", "reports.schedule.manage"] },
+  }, "EXPORT_REPORTS"), true);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["reports.export", "reports.schedule.manage"] },
+  }, "MANAGE_REPORT_SCHEDULES"), true);
+});
