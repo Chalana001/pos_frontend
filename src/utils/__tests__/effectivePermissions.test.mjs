@@ -28,8 +28,14 @@ test("legacy role fallback remains available without an authorization contract",
   }, "RECORD_SALE_PAYMENTS"), true);
 });
 
-test("stock transfers require their specific effective grant", () => {
+test("stock adjustment and transfer controls require their effective grants", () => {
+  assert.equal(hasPermission("MANAGER", "ADJUST_STOCK"), true);
+  assert.equal(hasPermission("CASHIER", "ADJUST_STOCK"), false);
   assert.equal(hasPermission("MANAGER", "TRANSFER_STOCK"), true);
+  assert.equal(hasPermission({
+    role: "CUSTOM",
+    authorization: { effectivePermissionKeys: ["inventory.stock.adjust"] },
+  }, "ADJUST_STOCK"), true);
   assert.equal(hasPermission({
     role: "CUSTOM",
     authorization: { effectivePermissionKeys: ["inventory.transfer"] },

@@ -94,6 +94,7 @@ const Stock = () => {
   const { selectedBranchId } = useBranch();
   const { configuration } = useAppConfiguration();
   const singleCategoryMode = configuration?.categoryMode === "SINGLE_CATEGORY";
+  const canAdjustStock = hasPermission(user, "ADJUST_STOCK");
   const canTransferStock = hasPermission(user, "TRANSFER_STOCK");
 
   const [stockItems, setStockItems] = useState([]);
@@ -481,17 +482,19 @@ const Stock = () => {
         header: "Actions",
         render: (item) => (
           <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenAdjust(item);
-              }}
-              className="flex items-center gap-1 text-accent hover:text-accent bg-accent-soft hover:bg-slate-100 border-none"
-            >
-              <Settings2 size={16} /> Adjust
-            </Button>
+            {canAdjustStock && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleOpenAdjust(item);
+                }}
+                className="flex items-center gap-1 text-accent hover:text-accent bg-accent-soft hover:bg-slate-100 border-none"
+              >
+                <Settings2 size={16} /> Adjust
+              </Button>
+            )}
             {canTransferStock && (
               <Button
                 variant="secondary"
@@ -510,7 +513,7 @@ const Stock = () => {
         ),
       },
     ],
-    [canTransferStock, selectedBranchId, singleCategoryMode]
+    [canAdjustStock, canTransferStock, selectedBranchId, singleCategoryMode]
   );
 
   const batchOptions = itemBatches.map((batch) => ({
