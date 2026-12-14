@@ -65,6 +65,9 @@ const Users = () => {
     const ownershipCandidates = users.filter((candidate) => candidate.enabled
         && candidate.id !== user?.id
         && candidate.roleKey !== "OWNER");
+    const selectedOwnershipCandidate = ownershipCandidates.find(
+        (candidate) => String(candidate.id) === ownershipTargetId
+    );
     const roleFilters = new Map(users.filter((u) => u.roleKey || u.role)
         .map((u) => [u.roleKey || u.role, u.roleName || u.role]));
     assignableRoles.forEach((role) => roleFilters.set(role.roleKey, role.displayName));
@@ -279,7 +282,7 @@ const Users = () => {
     };
 
     const handleOwnershipTransfer = async () => {
-        const target = ownershipCandidates.find((candidate) => String(candidate.id) === ownershipTargetId);
+        const target = selectedOwnershipCandidate;
         if (!target) {
             toast.error("Choose an enabled account to receive ownership");
             return;
@@ -634,19 +637,37 @@ const Users = () => {
                     <p className="text-sm text-slate-600">
                         The selected enabled account becomes Owner. Your account becomes Admin, and both changes take effect on the next request.
                     </p>
-                    <div>
-                        <label className="text-sm font-medium text-slate-700">New Owner</label>
-                        <CustomSelect value={ownershipTargetId} onChange={setOwnershipTargetId}
-                            options={ownershipCandidates.map((candidate) => ({
-                                value: String(candidate.id),
-                                label: `${candidate.username} · ${candidate.roleName || candidate.role}`,
-                            }))}
-                            valueKey="value" labelKey="label" placeholder="Select an enabled user"
-                            className="mt-1" buttonClassName="input" />
-                        {ownershipCandidates.length === 0 && (
-                            <p className="mt-2 text-xs text-warning">No other enabled tenant account can receive ownership.</p>
+                    <fieldset aria-labelledby="ownership-recipient-label" className="space-y-2">
+                        <legend id="ownership-recipient-label" className="text-sm font-medium text-slate-700">New Owner</legend>
+                        {ownershipCandidates.length === 0 ? (
+                            <p className="text-xs text-warning">No other enabled tenant account can receive ownership.</p>
+                        ) : (
+                            <div className="space-y-2">
+                                {ownershipCandidates.map((candidate) => {
+                                    const candidateId = String(candidate.id);
+                                    const isSelected = candidateId === ownershipTargetId;
+                                    return (
+                                        <label key={candidateId}
+                                            className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-accent/30 ${isSelected
+                                                ? "border-accent bg-accent-soft/50"
+                                                : "border-slate-200 bg-white hover:bg-slate-50"
+                                                } ${ownershipTransferBusy ? "cursor-not-allowed opacity-60" : ""}`}>
+                                            <input type="radio" name="ownershipTargetId" value={candidateId}
+                                                checked={isSelected} disabled={ownershipTransferBusy}
+                                                onChange={(event) => {
+                                                    if (event.target.checked) setOwnershipTargetId(candidateId);
+                                                }}
+                                                className="mt-0.5 h-4 w-4 shrink-0 accent-accent focus:ring-2 focus:ring-accent" />
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium text-slate-800">{candidate.username}</span>
+                                                <span className="block truncate text-xs text-slate-500">{candidate.roleName || candidate.role}</span>
+                                            </span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
                         )}
-                    </div>
+                    </fieldset>
                     <p className="text-xs text-slate-500">
                         This does not create an account and does not change the five-account limit.
                     </p>
@@ -654,7 +675,7 @@ const Users = () => {
                 <div className="mt-4 flex justify-end gap-2">
                     <Button variant="secondary" disabled={ownershipTransferBusy}
                         onClick={() => setOwnershipTransferOpen(false)}>Cancel</Button>
-                    <Button disabled={ownershipTransferBusy || !ownershipTargetId}
+                    <Button disabled={ownershipTransferBusy || !selectedOwnershipCandidate}
                         onClick={handleOwnershipTransfer}>Transfer ownership</Button>
                 </div>
             </SharedModal>
