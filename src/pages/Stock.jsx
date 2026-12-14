@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { Search, Package, AlertTriangle, Settings2, ArrowRightLeft } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -87,6 +87,14 @@ const expiryStatusOptions = [
   { value: "MISSING_EXPIRY", label: "Missing Expiry" },
 ];
 
+const expiryWindowOptions = [
+  { value: "", label: "Default expiry window" },
+  ...[1, 2, 3, 4, 6, 12].map((months) => ({
+    value: months,
+    label: `Within ${months} ${months === 1 ? "month" : "months"}`,
+  })),
+];
+
 const Stock = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -111,6 +119,8 @@ const Stock = () => {
   const [subCategories, setSubCategories] = useState([]);
   const [stockStatus, setStockStatus] = useState("ALL");
   const [expiryStatus, setExpiryStatus] = useState("ALL");
+  const [expiryMonths, setExpiryMonths] = useState("");
+  const stockRequest = useRef({ sequence: 0 });
   const [categoryId, setCategoryId] = useState("");
   const [subCategoryId, setSubCategoryId] = useState("");
 
@@ -206,38 +216,38 @@ const Stock = () => {
   }, [categoryId, singleCategoryMode]);
 
   const fetchStock = async () => {
+    const requestState = stockRequest.current;
+    const request = ++requestState.sequence;
     setLoading(true);
     try {
       const currentBranchId = selectedBranchId || 0;
-      const response = await stockAPI.getByBranch(currentBranchId, {
+      const filters = {
         search: searchQuery,
         stockStatus,
         expiryStatus,
+        expiryMonths: expiryStatus === "EXPIRING_SOON" && expiryMonths ? expiryMonths : undefined,
         categoryId: singleCategoryMode ? undefined : categoryId || undefined,
         subCategoryId: singleCategoryMode ? categoryId || undefined : subCategoryId || undefined,
-        page: page,
-        size: pageSize
-      });
+      };
+      const [response, valueResponse] = await Promise.all([
+        stockAPI.getByBranch(currentBranchId, { ...filters, page, size: pageSize }),
+        stockAPI.getValue(currentBranchId, filters),
+      ]);
+      if (request !== requestState.sequence) return;
 
       const itemsArray = response.data.content ? response.data.content : (Array.isArray(response.data) ? response.data : []);
       setStockItems(itemsArray);
       setTotalPages(response.data.totalPages || 0);
       setTotalItems(response.data.totalElements || itemsArray.length);
-      const valueResponse = await stockAPI.getValue(currentBranchId, {
-        search: searchQuery,
-        stockStatus,
-        expiryStatus,
-        categoryId: singleCategoryMode ? undefined : categoryId || undefined,
-        subCategoryId: singleCategoryMode ? categoryId || undefined : subCategoryId || undefined,
-      });
       setStockValue(Number(valueResponse.data?.stockValue || 0));
     } catch (error) {
+      if (request !== requestState.sequence) return;
       toast.error("Failed to fetch stock");
       setStockItems([]);
       setTotalItems(0);
       setStockValue(0);
     } finally {
-      setLoading(false);
+      if (request === requestState.sequence) setLoading(false);
     }
   };
 
@@ -267,14 +277,18 @@ const Stock = () => {
   };
 
   useEffect(() => {
+    const requestState = stockRequest.current;
     const timer = setTimeout(() => {
       fetchStock();
       fetchStockCounts();
     }, 500);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      requestState.sequence++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBranchId, searchQuery, stockStatus, expiryStatus, categoryId, subCategoryId, page, singleCategoryMode]);
+  }, [selectedBranchId, searchQuery, stockStatus, expiryStatus, expiryMonths, categoryId, subCategoryId, page, singleCategoryMode]);
 
   const handleSearch = (e) => {
     setSearchQuery(e.target.value);
@@ -306,6 +320,7 @@ const Stock = () => {
     setSearchQuery("");
     setStockStatus("ALL");
     setExpiryStatus("ALL");
+    setExpiryMonths("");
     setCategoryId("");
     setSubCategoryId("");
     setPage(0);
@@ -600,7 +615,9 @@ const Stock = () => {
 
       <Card className="sales-panel-enter sales-panel-hover overflow-hidden p-0" style={{ animationDelay: "120ms" }}>
         <div className="inventory-filter-bar border-b border-slate-100 bg-slate-50/50 p-4" style={{ animationDelay: "150ms" }}>
-          <div className="grid grid-cols-2 gap-3 min-[440px]:grid-cols-3 min-[620px]:grid-cols-4 xl:grid-cols-[minmax(260px,1fr)_180px_220px_220px_auto] xl:items-center">
+          <div className={`grid grid-cols-2 gap-3 min-[440px]:grid-cols-3 min-[620px]:grid-cols-4 xl:items-center ${expiryStatus === "EXPIRING_SOON"
+            ? "xl:grid-cols-[minmax(200px,1.4fr)_repeat(5,minmax(100px,1fr))_auto]"
+            : "xl:grid-cols-[minmax(260px,1fr)_180px_220px_220px_auto]"}`}>
             <div className="relative col-span-full min-[440px]:col-span-3 min-[620px]:col-span-2 xl:col-span-1 w-full">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-600" size={20} />
               <input aria-label="Search name, barcode, or category..."
@@ -634,6 +651,17 @@ const Stock = () => {
                 buttonClassName="h-[42px]"
               />
             </div>
+            {expiryStatus === "EXPIRING_SOON" && (
+              <CustomSelect
+                ariaLabel="Expiry window"
+                value={expiryMonths}
+                onChange={(value) => { setExpiryMonths(value); setPage(0); }}
+                options={expiryWindowOptions}
+                valueKey="value"
+                labelKey="label"
+                buttonClassName="h-[42px]"
+              />
+            )}
             <div className="col-span-1">
               <CustomSelect
                 value={categoryId}
