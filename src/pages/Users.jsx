@@ -62,6 +62,8 @@ const Users = () => {
     const canResetPassword = hasPermission(user, "users.reset-password");
     const canTransferOwnership = Boolean(user?.authorization?.owner)
         && hasPermission(user, "owner.transfer");
+    const branchScopeOptions = [{ value: "SELECTED", label: "Selected branches" }];
+    if (user?.authorization?.owner) branchScopeOptions.push({ value: "ALL", label: "All branches" });
     const ownershipCandidates = users.filter((candidate) => candidate.enabled
         && candidate.id !== user?.id
         && candidate.roleKey !== "OWNER");
@@ -518,13 +520,12 @@ const Users = () => {
                     </div>
 
                     <div>
-                        <label className="text-sm font-medium text-slate-700">Branch scope</label>
-                        <select className="input mt-1" value={createForm.branchScopeMode}
+                        <label htmlFor="create-user-branch-scope" className="text-sm font-medium text-slate-700">Branch scope</label>
+                        <CustomSelect id="create-user-branch-scope" className="mt-1" buttonClassName="input"
+                            value={createForm.branchScopeMode} options={branchScopeOptions}
+                            valueKey="value" labelKey="label"
                             disabled={!user?.authorization?.owner}
-                            onChange={(event) => setCreateForm({ ...createForm, branchScopeMode: event.target.value })}>
-                            <option value="SELECTED">Selected branches</option>
-                            {user?.authorization?.owner && <option value="ALL">All branches</option>}
-                        </select>
+                            onChange={(value) => setCreateForm({ ...createForm, branchScopeMode: value })} />
                     </div>
                     {createForm.branchScopeMode === "SELECTED" && (
                         <fieldset className="md:col-span-2 space-y-2">
@@ -575,13 +576,12 @@ const Users = () => {
                     {canAssignBranches && (
                         <>
                             <div>
-                                <label className="text-sm font-medium text-slate-700">Branch scope</label>
-                                <select className="input mt-1" value={assignForm.branchScopeMode}
+                                <label htmlFor="assign-user-branch-scope" className="text-sm font-medium text-slate-700">Branch scope</label>
+                                <CustomSelect id="assign-user-branch-scope" className="mt-1" buttonClassName="input"
+                                    value={assignForm.branchScopeMode} options={branchScopeOptions}
+                                    valueKey="value" labelKey="label"
                                     disabled={!user?.authorization?.owner}
-                                    onChange={(event) => setAssignForm({ ...assignForm, branchScopeMode: event.target.value })}>
-                                    <option value="SELECTED">Selected branches</option>
-                                    {user?.authorization?.owner && <option value="ALL">All branches</option>}
-                                </select>
+                                    onChange={(value) => setAssignForm({ ...assignForm, branchScopeMode: value })} />
                             </div>
                             {assignForm.branchScopeMode === "SELECTED" && branchOptions.map((branch) => (
                                 <label key={branch.value} className="flex items-center gap-2 text-sm text-slate-700">

@@ -374,22 +374,19 @@ const AppConfigurationPage = () => {
               );
             })}
           </div>
-          <label className="mt-5 flex items-center gap-3 text-sm text-slate-700">
-            Maximum held bills per cashier and branch
-            <select disabled={!form.quickSaleHeldBillsEnabled} value={form.quickSaleHeldBillsMax ?? 5}
-              onChange={(event) => updateField('quickSaleHeldBillsMax', Number(event.target.value))}
-              className="rounded border border-slate-300 px-2 py-1">
-              {[1, 2, 3, 4, 5].map((max) => <option key={max} value={max}>{max}</option>)}
-            </select>
-          </label>
-          <label className="mt-4 flex items-center gap-3 text-sm text-slate-700">
-            Expiry alert window (months ahead counts as expiring soon)
-            <select value={form.expiryAlertMonths ?? 2}
-              onChange={(event) => updateField('expiryAlertMonths', Number(event.target.value))}
-              className="rounded border border-slate-300 px-2 py-1">
-              {[1, 2, 3, 6, 12].map((months) => <option key={months} value={months}>{months}</option>)}
-            </select>
-          </label>
+          <div className="mt-5 flex items-center gap-3 text-sm text-slate-700">
+            <label htmlFor="held-bill-limit">Maximum held bills per cashier and branch</label>
+            <CustomSelect id="held-bill-limit" disabled={!form.quickSaleHeldBillsEnabled}
+              value={form.quickSaleHeldBillsMax ?? 5}
+              onChange={(value) => updateField('quickSaleHeldBillsMax', Number(value))}
+              options={[1, 2, 3, 4, 5]} className="w-20 shrink-0" />
+          </div>
+          <div className="mt-4 flex items-center gap-3 text-sm text-slate-700">
+            <label htmlFor="default-expiry-window">Default expiry alert window (months)</label>
+            <CustomSelect id="default-expiry-window" value={form.expiryAlertMonths ?? 2}
+              onChange={(value) => updateField('expiryAlertMonths', Number(value))}
+              options={[1, 2, 3, 6, 12]} className="w-20 shrink-0" />
+          </div>
 
           <div className="mt-5 rounded-xl border border-slate-200 bg-white px-4 py-4">
             <div className="flex items-start justify-between gap-4">

@@ -8,6 +8,7 @@ import Card from "../components/common/Card";
 import Button from "../components/common/Button";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import ResizableSplit from "../components/common/ResizableSplit";
+import CustomSelect from "../components/common/CustomSelect";
 
 const CATEGORIES = [
   { value: "CASH", label: "Cash" },
@@ -191,24 +192,20 @@ const PaymentMethodsSettingsPage = () => {
 
             <div>
               <label htmlFor="pm-category" className="text-sm font-medium text-slate-700">Category</label>
-              <select id="pm-category"
+              <CustomSelect id="pm-category"
                 value={form.category}
-                onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2.5 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-              >
-                {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-              </select>
+                onChange={(value) => setForm((p) => ({ ...p, category: value }))}
+                options={CATEGORIES} valueKey="value" labelKey="label"
+                className="mt-1" buttonClassName="h-11" />
             </div>
 
             <div>
               <label htmlFor="pm-refpolicy" className="text-sm font-medium text-slate-700">Does this method require a reference number?</label>
-              <select id="pm-refpolicy"
+              <CustomSelect id="pm-refpolicy"
                 value={form.referencePolicy}
-                onChange={(e) => setForm((p) => ({ ...p, referencePolicy: e.target.value }))}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-2.5 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-              >
-                {REFERENCE_POLICIES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
-              </select>
+                onChange={(value) => setForm((p) => ({ ...p, referencePolicy: value }))}
+                options={REFERENCE_POLICIES} valueKey="value" labelKey="label"
+                className="mt-1" buttonClassName="h-11" />
             </div>
 
             {form.referencePolicy !== "NONE" && (
@@ -226,14 +223,12 @@ const PaymentMethodsSettingsPage = () => {
             <div>
               <label htmlFor="pm-icon" className="text-sm font-medium text-slate-700">Icon (optional)</label>
               <div className="mt-1 flex items-center gap-3">
-                <select id="pm-icon"
+                <CustomSelect id="pm-icon"
                   value={form.iconKey}
-                  onChange={(e) => setForm((p) => ({ ...p, iconKey: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-300 px-4 py-2.5 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-                >
-                  <option value="">Auto (from category)</option>
-                  {PAYMENT_ICON_OPTIONS.map((k) => <option key={k} value={k}>{k}</option>)}
-                </select>
+                  onChange={(value) => setForm((p) => ({ ...p, iconKey: value }))}
+                  options={[{ value: "", label: "Auto (from category)" }, ...PAYMENT_ICON_OPTIONS]}
+                  valueKey="value" labelKey="label"
+                  className="min-w-0 flex-1" buttonClassName="h-11" />
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600">
                   <FormIconPreview size={22} />
                 </span>
