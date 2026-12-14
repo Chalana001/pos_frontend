@@ -1,6 +1,34 @@
-export const APP_VERSION = "2.6.5";
+export const APP_VERSION = "2.6.6";
 
 export const VERSION_HISTORY = [
+  {
+    version: "2.6.6",
+    title: "Custom Roles and Stock Expiry Filters",
+    releaseDate: "2026-12-14",
+    summary:
+      "Manage role permissions and branch access, and choose the expiry window directly from the Stock screen.",
+    highlights: [
+      "Create custom roles and set their order by dragging them or using the arrow buttons.",
+      "Assign branch access and transfer tenant ownership from Users.",
+      "Choose how many months to include when filtering for expiring stock.",
+    ],
+    sections: [
+      {
+        label: "Access and permissions",
+        items: [
+          "Owners can manage role grants and delegate editing of lower-ranked roles.",
+          "Report access and export controls follow the permissions granted to each role.",
+        ],
+      },
+      {
+        label: "Improved",
+        items: [
+          "The account menu shows the assigned role name.",
+          "Branch scope, payment method settings, and stock filters use the shared dropdown.",
+        ],
+      },
+    ],
+  },
   {
     version: "2.6.5",
     title: "Faster POS, Smarter Purchases & Better Receipts",
