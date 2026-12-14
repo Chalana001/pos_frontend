@@ -467,7 +467,9 @@ const Header = ({ onOpenSidebar }) => {
 
               <div className="hidden min-w-0 max-w-[120px] text-left lg:block">
                 <div className="truncate text-sm font-semibold leading-4 text-slate-800">{user.username}</div>
-                <div className="truncate text-xs leading-4 text-slate-500">{t(user.role)}</div>
+                <div className="truncate text-xs leading-4 text-slate-500">
+                  {user.authorization?.roleName || t(user.role)}
+                </div>
               </div>
             </button>
 

@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw, Save, ShieldCheck } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, GripVertical, Plus, RefreshCw, Save, ShieldCheck } from "lucide-react";
 import { toast } from "react-hot-toast";
 
 import { rolesAPI } from "../api/roles.api";
@@ -12,7 +12,10 @@ import Card from "../components/common/Card";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import SharedModal from "../components/common/Modal";
 
-const emptyCreateForm = { displayName: "", roleRank: "250" };
+const moves = [
+    { direction: "UP", offset: -1, Icon: ArrowUp, label: "up" },
+    { direction: "DOWN", offset: 1, Icon: ArrowDown, label: "down" },
+];
 
 const Roles = () => {
     const { user } = useAuth();
@@ -25,8 +28,11 @@ const Roles = () => {
     const [staleVersion, setStaleVersion] = useState(false);
     const [createOpen, setCreateOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
-    const [createForm, setCreateForm] = useState(emptyCreateForm);
-    const [editForm, setEditForm] = useState({ displayName: "", roleRank: "" });
+    const [createName, setCreateName] = useState("");
+    const [editName, setEditName] = useState("");
+    const [draggedRoleId, setDraggedRoleId] = useState(null);
+    const [dropTarget, setDropTarget] = useState(null);
+    const roleDrag = useRef(null);
 
     const selectedRole = roles.find((role) => role.roleId === selectedRoleId) || null;
     const isOwner = Boolean(user?.authorization?.owner);
@@ -160,17 +166,16 @@ const Roles = () => {
     };
 
     const createRole = async () => {
-        const displayName = createForm.displayName.trim();
-        const roleRank = Number(createForm.roleRank);
-        if (!displayName || !Number.isInteger(roleRank) || roleRank < 1 || roleRank > 999) {
-            toast.error("Enter a role name and a rank from 1 to 999");
+        const displayName = createName.trim();
+        if (!displayName) {
+            toast.error("Enter a role name");
             return;
         }
         setSaving(true);
         try {
-            const result = await rolesAPI.create({ displayName, roleRank });
+            const result = await rolesAPI.create({ displayName });
             setCreateOpen(false);
-            setCreateForm(emptyCreateForm);
+            setCreateName("");
             await load(result.data.roleId);
             toast.success("Custom role created");
         } catch (error) {
@@ -183,16 +188,15 @@ const Roles = () => {
 
     const openEditRole = () => {
         if (!selectedRole?.canChangeRank) return;
-        setEditForm({ displayName: selectedRole.displayName, roleRank: String(selectedRole.roleRank) });
+        setEditName(selectedRole.displayName);
         setEditOpen(true);
     };
 
     const updateRole = async () => {
         if (!selectedRole?.canChangeRank) return;
-        const displayName = editForm.displayName.trim();
-        const roleRank = Number(editForm.roleRank);
-        if (!displayName || !Number.isInteger(roleRank) || roleRank < 1 || roleRank > 999) {
-            toast.error("Enter a role name and a rank from 1 to 999");
+        const displayName = editName.trim();
+        if (!displayName) {
+            toast.error("Enter a role name");
             return;
         }
         setSaving(true);
@@ -200,10 +204,8 @@ const Roles = () => {
             const result = await rolesAPI.update(selectedRole.roleId, {
                 expectedVersion: selectedRole.version,
                 displayName,
-                roleRank,
             });
-            setRoles((current) => current.map((role) => role.roleId === result.data.roleId ? result.data : role)
-                .sort((left, right) => right.roleRank - left.roleRank));
+            setRoles((current) => current.map((role) => role.roleId === result.data.roleId ? result.data : role));
             setDraft({ permissionKeys: [...result.data.permissionKeys] });
             setEditOpen(false);
             setStaleVersion(false);
@@ -222,6 +224,68 @@ const Roles = () => {
         }
     };
 
+    const moveRole = async (role, anchor, direction) => {
+        if (saving || loading || staleVersion || grantsDirty || !role.canChangeRank || !anchor
+            || (anchor.protectedRole && direction === "UP")) return;
+        setSaving(true);
+        try {
+            const result = await rolesAPI.move(role.roleId, {
+                anchorRoleId: anchor.roleId,
+                direction,
+                expectedVersion: role.version,
+                expectedAnchorVersion: anchor.version,
+            });
+            setRoles(result.data);
+            toast.success("Role hierarchy updated");
+        } catch (error) {
+            if (error?.response?.status === 409) {
+                setStaleVersion(true);
+                toast.error("The hierarchy changed elsewhere. Reload it before moving a role.");
+            } else {
+                toast.error(error?.response?.data?.detail || "Failed to move role");
+            }
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const targetAtPointer = (event, roleId) => {
+        const row = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-hierarchy-role]");
+        const anchor = roles.find((role) => role.roleId === row?.dataset.hierarchyRole);
+        if (!anchor || anchor.roleId === roleId) return null;
+        const bounds = row.getBoundingClientRect();
+        const direction = event.clientY < bounds.top + bounds.height / 2 ? "UP" : "DOWN";
+        return anchor.protectedRole && direction === "UP" ? null : { anchor, direction };
+    };
+
+    const startRoleDrag = (event, role) => {
+        if (event.button !== 0 || roleDrag.current) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        roleDrag.current = { role, pointerId: event.pointerId };
+        setDraggedRoleId(role.roleId);
+    };
+
+    const updateRoleDrag = (event) => {
+        const drag = roleDrag.current;
+        if (drag?.pointerId !== event.pointerId) return;
+        setDropTarget(targetAtPointer(event, drag.role.roleId));
+    };
+
+    const clearRoleDrag = (event) => {
+        if (roleDrag.current?.pointerId !== event.pointerId) return;
+        roleDrag.current = null;
+        setDraggedRoleId(null);
+        setDropTarget(null);
+    };
+
+    const dropRole = (event) => {
+        const drag = roleDrag.current;
+        if (drag?.pointerId !== event.pointerId) return;
+        const target = targetAtPointer(event, drag.role.roleId);
+        clearRoleDrag(event);
+        if (target) moveRole(drag.role, target.anchor, target.direction);
+    };
+
     if (loading && roles.length === 0) {
         return <div className="py-12"><LoadingSpinner size="lg" text="Loading roles..." /></div>;
     }
@@ -234,7 +298,7 @@ const Roles = () => {
                     <p className="mt-1 text-sm text-slate-500">Role grants apply to every user assigned to that role.</p>
                 </div>
                 {canCreateRoles && (
-                    <Button onClick={() => setCreateOpen(true)}>
+                    <Button disabled={saving || grantsDirty} onClick={() => setCreateOpen(true)}>
                         <Plus size={18} className="mr-2" /> Create Role
                     </Button>
                 )}
@@ -242,29 +306,57 @@ const Roles = () => {
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(240px,320px)_1fr]">
                 <Card title="Role hierarchy">
+                    {isOwner && <p className="mb-3 text-xs text-slate-500">Drag a role to a new position or use the arrows. Changes save immediately.</p>}
                     <div className="space-y-2">
-                        {roles.map((role) => (
-                            <button key={role.roleId} type="button"
-                                onClick={() => selectRole(role)}
-                                className={`w-full rounded-lg border px-3 py-3 text-left transition-colors ${selectedRoleId === role.roleId
+                        {roles.map((role, index) => (
+                            <div key={role.roleId} data-hierarchy-role={role.roleId}
+                                className={`relative flex items-center rounded-lg border transition-colors ${draggedRoleId === role.roleId ? "opacity-50" : ""} ${selectedRoleId === role.roleId
                                     ? "border-accent bg-accent-soft"
                                     : "border-slate-200 hover:border-slate-300"}`}>
-                                <span className="flex items-center justify-between gap-2">
-                                    <span className="font-medium text-slate-800">{role.displayName}</span>
-                                    <span className="text-xs text-slate-500">Rank {role.roleRank}</span>
-                                </span>
-                                <span className="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                                    {role.roleKey === "OWNER" && <ShieldCheck size={14} className="text-accent" />}
-                                    {role.protectedRole ? "Protected" : role.roleType === "CUSTOM" ? "Custom" : "Predefined"}
-                                </span>
-                            </button>
+                                {dropTarget?.anchor.roleId === role.roleId && (
+                                    <span aria-hidden="true" className={`pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded bg-accent ${dropTarget.direction === "UP" ? "-top-1" : "-bottom-1"}`} />
+                                )}
+                                {role.canChangeRank && (
+                                    <button type="button" aria-label={`Drag ${role.displayName}`}
+                                        disabled={saving || loading || staleVersion || grantsDirty}
+                                        onPointerDown={(event) => startRoleDrag(event, role)}
+                                        onPointerMove={updateRoleDrag} onPointerUp={dropRole}
+                                        onPointerCancel={clearRoleDrag} onLostPointerCapture={clearRoleDrag}
+                                        className="ml-1 grid h-10 w-8 shrink-0 touch-none select-none place-items-center rounded-md text-slate-500 enabled:cursor-grab enabled:hover:bg-slate-200 disabled:opacity-30">
+                                        <GripVertical size={17} aria-hidden="true" />
+                                    </button>
+                                )}
+                                <button type="button" onClick={() => selectRole(role)} disabled={saving}
+                                    className="min-w-0 flex-1 rounded-lg px-3 py-3 text-left">
+                                    <span className="font-medium text-slate-800">{index + 1}. {role.displayName}</span>
+                                    <span className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                                        {role.roleKey === "OWNER" && <ShieldCheck size={14} className="text-accent" />}
+                                        {role.protectedRole ? "Protected" : role.roleType === "CUSTOM" ? "Custom" : "Predefined"}
+                                    </span>
+                                </button>
+                                {role.canChangeRank && (
+                                    <div className="flex shrink-0 gap-0.5 pr-1">
+                                        {moves.map(({ direction, offset, Icon, label }) => {
+                                            const anchor = roles[index + offset];
+                                            return (
+                                                <button key={direction} type="button" aria-label={`Move ${role.displayName} ${label}`}
+                                                    disabled={saving || loading || staleVersion || grantsDirty || !anchor?.canChangeRank}
+                                                    onClick={() => moveRole(role, anchor, direction)}
+                                                    className="grid h-10 w-10 place-items-center rounded-md text-slate-600 hover:bg-slate-200 disabled:opacity-30">
+                                                    <Icon size={16} aria-hidden="true" />
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
                         ))}
                     </div>
                 </Card>
 
                 <Card title={selectedRole?.displayName || "Select a role"}
                     action={selectedRole?.canChangeRank ? (
-                        <Button size="sm" variant="secondary" disabled={grantsDirty} onClick={openEditRole}>Edit role</Button>
+                        <Button size="sm" variant="secondary" disabled={grantsDirty || saving} onClick={openEditRole}>Rename role</Button>
                     ) : null}>
                     {!selectedRole || !draft ? (
                         <p className="text-sm text-slate-500">No role is available for this tenant.</p>
@@ -344,17 +436,11 @@ const Roles = () => {
                 <div className="space-y-3">
                     <div>
                         <label htmlFor="role-name" className="text-sm font-medium text-slate-700">Role name</label>
-                        <input id="role-name" className="input mt-1" value={createForm.displayName}
-                            onChange={(event) => setCreateForm({ ...createForm, displayName: event.target.value })}
+                        <input id="role-name" className="input mt-1" value={createName}
+                            onChange={(event) => setCreateName(event.target.value)}
                             maxLength={80} />
                     </div>
-                    <div>
-                        <label htmlFor="role-rank" className="text-sm font-medium text-slate-700">Rank (1–999)</label>
-                        <input id="role-rank" type="number" min="1" max="999" className="input mt-1"
-                            value={createForm.roleRank}
-                            onChange={(event) => setCreateForm({ ...createForm, roleRank: event.target.value })} />
-                    </div>
-                    <p className="text-xs text-slate-500">The role starts with no grants. Set its permissions after creation.</p>
+                    <p className="text-xs text-slate-500">The role starts at the lowest level with no grants.</p>
                 </div>
                 <div className="mt-4 flex justify-end gap-2">
                     <Button variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button>
@@ -362,19 +448,13 @@ const Roles = () => {
                 </div>
             </SharedModal>
 
-            <SharedModal isOpen={editOpen} onClose={() => setEditOpen(false)} title="Edit role details">
+            <SharedModal isOpen={editOpen} onClose={() => setEditOpen(false)} title="Rename role">
                 <div className="space-y-3">
                     <div>
                         <label htmlFor="edit-role-name" className="text-sm font-medium text-slate-700">Role name</label>
-                        <input id="edit-role-name" className="input mt-1" value={editForm.displayName}
-                            onChange={(event) => setEditForm({ ...editForm, displayName: event.target.value })}
+                        <input id="edit-role-name" className="input mt-1" value={editName}
+                            onChange={(event) => setEditName(event.target.value)}
                             maxLength={80} />
-                    </div>
-                    <div>
-                        <label htmlFor="edit-role-rank" className="text-sm font-medium text-slate-700">Rank (1–999)</label>
-                        <input id="edit-role-rank" type="number" min="1" max="999" className="input mt-1"
-                            value={editForm.roleRank}
-                            onChange={(event) => setEditForm({ ...editForm, roleRank: event.target.value })} />
                     </div>
                 </div>
                 <div className="mt-4 flex justify-end gap-2">
