@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
-import { Plus, Search } from "lucide-react";
+import { Ban, Copy, Eye, Plus, Search } from "lucide-react";
 import { expensesAPI } from "../api/expenses.api";
 import { expenseTypesAPI } from "../api/expenseTypes.api";
 import { usersAPI } from "../api/users.api";
@@ -17,6 +17,14 @@ import LoadingSpinner from "../components/common/LoadingSpinner";
 import CustomSelect from "../components/common/CustomSelect";
 import DatePicker from "../components/common/DatePicker";
 import TablePagination from "../components/common/TablePagination";
+import FinancialRecordCancelDialog from "../components/common/FinancialRecordCancelDialog";
+import FinancialRecordDetailsDialog from "../components/common/FinancialRecordDetailsDialog";
+import FinancialRecordRemakeDialog from "../components/common/FinancialRecordRemakeDialog";
+import FinancialStatusBadge from "../components/common/FinancialStatusBadge";
+import ActionOverflowMenu from "./promotions/components/ActionOverflowMenu";
+import useCorrectionModule from "../hooks/useCorrectionModule";
+import useSupportWriteAccess from "../hooks/useSupportWriteAccess";
+import { correctionErrorMessage, getCorrectionAvailability } from "../utils/financialCorrections";
 import { useSearchOnType } from "../hooks/useSearchOnType";
 
 const toLocalDateTimeParam = (date, endOfDay = false) => {
@@ -27,9 +35,13 @@ const toLocalDateTimeParam = (date, endOfDay = false) => {
 const formatCategoryLabel = (value) => value.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (char) => char.toUpperCase());
 
 const Expenses = () => {
-  const { user } = useAuth();
+  const { user, isOnline, hasOnlineSession, isOfflineSession } = useAuth();
   const { selectedBranchId } = useBranch();
   const { activeShift, refreshShift } = useShift();
+  const currentShift = Array.isArray(activeShift) ? activeShift[0] : activeShift;
+  const correctionsModuleEnabled = useCorrectionModule("EXPENSES_CORRECTIONS");
+  const { supportWritable, observeSupportResponse } = useSupportWriteAccess();
+  const correctionsOnline = isOnline && hasOnlineSession && !isOfflineSession;
 
   const canViewExpenses = hasPermission(user, "VIEW_EXPENSES");
   const canViewExpenseTypes = hasPermission(user, "VIEW_EXPENSE_TYPES");
@@ -38,7 +50,7 @@ const Expenses = () => {
   const canRecordExpenses = hasPermission(user, "RECORD_EXPENSES");
   const canToggleDrawerExpense = canRecordExpenses;
   const canFilterExpensesByUser = hasPermission(user, "VIEW_EXPENSES") && !isCashier;
-  const hasActiveShift = Array.isArray(activeShift) ? activeShift.length > 0 : !!activeShift;
+  const hasActiveShift = currentShift?.status === "OPEN";
 
   const today = getLocalDateString();
 
@@ -51,6 +63,15 @@ const Expenses = () => {
   const [endDate, setEndDate] = useState(today);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [cashierId, setCashierId] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [detailsExpense, setDetailsExpense] = useState(null);
+  const [cancelExpense, setCancelExpense] = useState(null);
+  const [remakeExpense, setRemakeExpense] = useState(null);
+  const [correctionBusy, setCorrectionBusy] = useState(false);
+  const [correctionStatusUnknown, setCorrectionStatusUnknown] = useState(false);
+  const correctionSubmitting = useRef(false);
+  const expenseListRequest = useRef(0);
+  const cashierOptionsRequest = useRef(0);
   const [cashierOptions, setCashierOptions] = useState([{ value: "ALL", label: "All Users" }]);
   const [expenseTypes, setExpenseTypes] = useState([]);
   const [activeExpenseTypes, setActiveExpenseTypes] = useState([]);
@@ -84,13 +105,17 @@ const Expenses = () => {
   );
 
   useEffect(() => {
+    const requestId = ++expenseListRequest.current;
     const timer = setTimeout(() => {
-      fetchExpenses();
+      fetchExpenses(requestId);
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      expenseListRequest.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canViewExpenses, selectedBranchId, search, startDate, endDate, categoryFilter, cashierId, page]);
+  }, [canViewExpenses, selectedBranchId, search, startDate, endDate, categoryFilter, cashierId, statusFilter, page]);
 
   useEffect(() => {
     setPageInput(String(page + 1));
@@ -126,6 +151,7 @@ const Expenses = () => {
   }, [canViewExpenseTypes]);
 
   useEffect(() => {
+    const requestId = ++cashierOptionsRequest.current;
     const loadCashiers = async () => {
       if (!canViewExpenses) return;
 
@@ -133,6 +159,7 @@ const Expenses = () => {
       try {
         const branchId = selectedBranchId > 0 ? selectedBranchId : user?.branchId;
         const res = await usersAPI.salesFilter(branchId ? { branchId } : {});
+        if (requestId !== cashierOptionsRequest.current) return;
         const options = (Array.isArray(res.data) ? res.data : []).map((cashier) => ({
           value: String(cashier.id),
           label: cashier.username || `User ${cashier.id}`,
@@ -144,16 +171,20 @@ const Expenses = () => {
           setPage(0);
         }
       } catch (error) {
+        if (requestId !== cashierOptionsRequest.current) return;
         console.error("Failed to load expense users", error);
         setCashierOptions([allOption]);
       }
     };
 
     loadCashiers();
+    return () => {
+      cashierOptionsRequest.current += 1;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canViewExpenses, selectedBranchId, user?.branchId]);
 
-  const fetchExpenses = async () => {
+  const fetchExpenses = async (requestId = ++expenseListRequest.current) => {
     setLoading(true);
     try {
       const branchId = selectedBranchId || user?.branchId || 0;
@@ -164,21 +195,32 @@ const Expenses = () => {
         search: search.trim() || undefined,
         expenseTypeId: categoryFilter !== "ALL" ? Number(categoryFilter) : undefined,
         cashierId: cashierId !== "ALL" ? cashierId : undefined,
+        status: statusFilter !== "ALL" ? statusFilter : undefined,
         page,
         size: pageSize,
       });
+      if (requestId !== expenseListRequest.current) return [];
+      observeSupportResponse(response);
 
       const content = response.data?.content || [];
+      const responseTotalPages = response.data?.totalPages || 0;
+      if (page > 0 && content.length === 0 && page >= responseTotalPages) {
+        setPage(Math.max(0, responseTotalPages - 1));
+        return [];
+      }
       setExpenses(content);
-      setTotalPages(response.data?.totalPages || 0);
+      setTotalPages(responseTotalPages);
       setTotalElements(response.data?.totalElements || content.length);
+      return content;
     } catch (err) {
+      if (requestId !== expenseListRequest.current) return [];
       toast.error("Failed to fetch expenses");
       setExpenses([]);
       setTotalPages(0);
       setTotalElements(0);
+      return [];
     } finally {
-      setLoading(false);
+      if (requestId === expenseListRequest.current) setLoading(false);
     }
   };
 
@@ -190,6 +232,7 @@ const Expenses = () => {
     setEndDate(today);
     setCategoryFilter("ALL");
     setCashierId("ALL");
+    setStatusFilter("ALL");
     setPage(0);
   };
 
@@ -250,6 +293,152 @@ const Expenses = () => {
     setFormData({ amount: "", expenseTypeId: String(activeExpenseTypes[0]?.id || ""), description: "", isFromDrawer: true });
   };
 
+  const correctionAvailability = (expense) => getCorrectionAvailability({
+    record: expense,
+    user,
+    kind: "expense",
+    moduleEnabled: correctionsModuleEnabled,
+    online: correctionsOnline,
+    supportWritable,
+  });
+
+  const refreshAfterCorrection = async (expense) => {
+    if (expense.shiftId != null) {
+      try {
+        await refreshShift?.();
+      } catch (error) {
+        console.error("Failed to refresh the shift after expense correction", error);
+      }
+    }
+    await fetchExpenses();
+  };
+
+  const refreshExpenseCorrectionStatus = async (original, operation) => {
+    if (!original) return false;
+    setCorrectionBusy(true);
+    try {
+      const branchId = selectedBranchId || user?.branchId || 0;
+      const response = await expensesAPI.getAll({
+        branchId: branchId || 0,
+        from: toLocalDateTimeParam(startDate),
+        to: toLocalDateTimeParam(endDate, true),
+        search: search.trim() || undefined,
+        expenseTypeId: categoryFilter !== "ALL" ? Number(categoryFilter) : undefined,
+        cashierId: cashierId !== "ALL" ? cashierId : undefined,
+        page: 0,
+        size: 100,
+      });
+      observeSupportResponse(response);
+      const latest = (response.data?.content || [])
+        .find((expense) => String(expense.id) === String(original.id));
+      if (!latest) {
+        await fetchExpenses();
+        toast.error("Could not confirm the latest transaction status. Refresh the list before retrying.");
+        return false;
+      }
+
+      await fetchExpenses();
+      const access = correctionAvailability(latest);
+      const canContinue = operation === "remake" ? access.canRemake : access.canCancel;
+      if (latest.status !== "ACTIVE" || !canContinue) {
+        setCancelExpense(null);
+        setRemakeExpense(null);
+        setDetailsExpense(latest);
+      } else if (operation === "cancel") {
+        setCancelExpense(latest);
+      } else {
+        setRemakeExpense(latest);
+      }
+      setCorrectionStatusUnknown(false);
+      return true;
+    } catch (error) {
+      console.error("Could not refresh the expense before retry", error);
+      return false;
+    } finally {
+      setCorrectionBusy(false);
+    }
+  };
+
+  const handleCancelExpense = async (reason) => {
+    if (correctionSubmitting.current || !cancelExpense) return;
+    correctionSubmitting.current = true;
+    setCorrectionBusy(true);
+    const original = cancelExpense;
+    try {
+      await expensesAPI.cancel(original.id, reason);
+      toast.success("Expense cancelled successfully");
+      setCancelExpense(null);
+      setCorrectionStatusUnknown(false);
+      await refreshAfterCorrection(original);
+    } catch (error) {
+      const code = error.response?.data?.code;
+      if (code !== "SUPPORT_SESSION_READ_ONLY" && code !== "SUPPORT_SESSION_ENDED" && error.response?.status !== 401) {
+        toast.error(correctionErrorMessage(error), error.isBackendConnectionError ? { id: "backend-connection-error" } : undefined);
+      }
+      if (["ALREADY_CANCELED", "CLOSED_SHIFT", "UNKNOWN_DRAWER_SOURCE", "INCONSISTENT_FINANCIAL_STATE", "CONCURRENT_MODIFICATION"].includes(code)
+          || error.isBackendConnectionError || error.response?.status === 0) {
+        setCorrectionStatusUnknown(true);
+        await refreshExpenseCorrectionStatus(original, "cancel");
+      }
+    } finally {
+      correctionSubmitting.current = false;
+      setCorrectionBusy(false);
+    }
+  };
+
+  const handleRemakeExpense = async (payload) => {
+    if (correctionSubmitting.current || !remakeExpense) return;
+    correctionSubmitting.current = true;
+    setCorrectionBusy(true);
+    const original = remakeExpense;
+    try {
+      const response = await expensesAPI.cancelAndRemake(original.id, payload);
+      const replacement = response.data?.replacement;
+      toast.success(replacement?.id
+        ? `Expense corrected. Replacement #${replacement.id} was recorded.`
+        : "Expense corrected successfully");
+      setRemakeExpense(null);
+      setCorrectionStatusUnknown(false);
+      await refreshAfterCorrection(original);
+      if (replacement?.createdAt) {
+        const replacementDate = getLocalDateString(new Date(replacement.createdAt));
+        if ((startDate && replacementDate < startDate) || (endDate && replacementDate > endDate)) {
+          toast("The replacement is outside the current date filter.");
+        }
+      }
+    } catch (error) {
+      const code = error.response?.data?.code;
+      if (code !== "SUPPORT_SESSION_READ_ONLY" && code !== "SUPPORT_SESSION_ENDED" && error.response?.status !== 401) {
+        toast.error(correctionErrorMessage(error), error.isBackendConnectionError ? { id: "backend-connection-error" } : undefined);
+      }
+      if (["ALREADY_CANCELED", "CLOSED_SHIFT", "UNKNOWN_DRAWER_SOURCE", "INCONSISTENT_FINANCIAL_STATE", "CONCURRENT_MODIFICATION"].includes(code)
+          || error.isBackendConnectionError || error.response?.status === 0) {
+        setCorrectionStatusUnknown(true);
+        await refreshExpenseCorrectionStatus(original, "remake");
+      }
+    } finally {
+      correctionSubmitting.current = false;
+      setCorrectionBusy(false);
+    }
+  };
+
+  const correctionExpenseTypes = useMemo(() => {
+    const options = activeExpenseTypes.map((expenseType) => ({
+      value: String(expenseType.id),
+      label: expenseType.name,
+      active: true,
+    }));
+    if (remakeExpense?.expenseTypeId != null
+        && !options.some((option) => option.value === String(remakeExpense.expenseTypeId))) {
+      options.unshift({
+        value: String(remakeExpense.expenseTypeId),
+        label: `${remakeExpense.category || "Original category"} (inactive)`,
+        active: false,
+      });
+    }
+    return options;
+  }, [activeExpenseTypes, remakeExpense]);
+
   const columns = [
     {
       header: "Date & Time",
@@ -267,11 +456,16 @@ const Expenses = () => {
     { header: "Description", accessor: "description" },
     {
       header: "Amount",
+      className: "text-right tabular-nums",
       render: (expense) => (
-        <span className="font-semibold text-danger">{formatCurrency(expense.amount)}</span>
+        <span className="font-semibold text-slate-900">{formatCurrency(expense.amount)}</span>
       ),
     },
     { header: "Recorded By", accessor: "cashierName" },
+    {
+      header: "Status",
+      render: (expense) => <FinancialStatusBadge status={expense.status} />,
+    },
     {
       header: "Shift",
       render: (expense) => (
@@ -279,6 +473,19 @@ const Expenses = () => {
           {expense.shiftId ? `#${expense.shiftId}` : "Branch Expense"}
         </span>
       ),
+    },
+    {
+      header: "Actions",
+      className: "w-20",
+      render: (expense) => {
+        const access = correctionAvailability(expense);
+        const items = [
+          { key: "details", label: "View Details", icon: Eye, onClick: () => setDetailsExpense(expense) },
+          access.canCancel && { key: "cancel", label: "Cancel", icon: Ban, danger: true, onClick: () => { setCorrectionStatusUnknown(false); setCancelExpense(expense); } },
+          access.canRemake && { key: "remake", label: "Cancel & Remake", icon: Copy, danger: true, onClick: () => { setCorrectionStatusUnknown(false); setRemakeExpense(expense); } },
+        ];
+        return <ActionOverflowMenu ariaLabel="Expense actions" items={items} />;
+      },
     },
   ];
 
@@ -305,7 +512,7 @@ const Expenses = () => {
         <Card className="ops-alert-card" style={{ animationDelay: "90ms" }}>
           <div className="p-4 bg-warning-soft border border-warning-border rounded-lg">
             <p className="text-sm font-medium text-warning">
-              No active shift. Please open a shift to view and record expenses.
+              No active shift. Expense history remains available; recording a drawer expense requires an open shift.
             </p>
           </div>
         </Card>
@@ -321,10 +528,10 @@ const Expenses = () => {
         </Card>
       )}
 
-      <div className={`space-y-6 transition-all duration-300 ${isCashier && !hasActiveShift ? "opacity-40 grayscale pointer-events-none select-none" : ""}`}>
+      <div className="space-y-6">
         <Card className="sales-panel-enter sales-panel-hover overflow-hidden p-0" style={{ animationDelay: "120ms" }}>
           <div className="inventory-filter-bar border-b border-slate-100 bg-slate-50/50 p-4" style={{ animationDelay: "150ms" }}>
-            <div className="grid grid-cols-2 gap-3 min-[440px]:grid-cols-3 min-[620px]:grid-cols-4 xl:grid-cols-[minmax(240px,1fr)_160px_160px_220px_200px_auto] xl:items-center">
+            <div className="grid grid-cols-2 gap-3 min-[440px]:grid-cols-3 min-[620px]:grid-cols-4 xl:grid-cols-[minmax(240px,1fr)_150px_150px_180px_170px_160px_auto] xl:items-center">
               <div className="relative col-span-full min-[440px]:col-span-3 min-[620px]:col-span-2 xl:col-span-1 w-full">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-600" size={20} />
                 <input aria-label="Search description..."
@@ -393,6 +600,26 @@ const Expenses = () => {
                   />
                 </div>
               )}
+
+              <div className="col-span-1">
+                <CustomSelect
+                  ariaLabel="Filter by status"
+                  value={statusFilter}
+                  onChange={(value) => {
+                    setStatusFilter(value);
+                    resetPage();
+                  }}
+                  options={[
+                    { value: "ALL", label: "All Statuses" },
+                    { value: "ACTIVE", label: "Active" },
+                    { value: "CANCELED", label: "Cancelled" },
+                  ]}
+                  valueKey="value"
+                  labelKey="label"
+                  placeholder="All Statuses"
+                  buttonClassName="h-[42px]"
+                />
+              </div>
 
               <div className="col-span-1">
                 <Button type="button" variant="secondary" onClick={clearFilters} disabled={loading} className="h-[42px] w-full px-4 text-sm">
@@ -482,6 +709,38 @@ const Expenses = () => {
           </div>
         </form>
       </Modal>}
+
+      <FinancialRecordDetailsDialog
+        isOpen={Boolean(detailsExpense)}
+        onClose={() => setDetailsExpense(null)}
+        record={detailsExpense}
+        kind="expense"
+        availabilityReason={detailsExpense ? correctionAvailability(detailsExpense).reason : ""}
+        successor={detailsExpense ? expenses.find((row) => String(row.replacesId) === String(detailsExpense.id)) : null}
+      />
+      <FinancialRecordCancelDialog
+        isOpen={Boolean(cancelExpense)}
+        onClose={() => { setCancelExpense(null); setCorrectionStatusUnknown(false); }}
+        onConfirm={handleCancelExpense}
+        onRefreshStatus={() => refreshExpenseCorrectionStatus(cancelExpense, "cancel")}
+        record={cancelExpense}
+        kind="expense"
+        busy={correctionBusy}
+        confirmDisabled={correctionStatusUnknown}
+        refreshRequired={correctionStatusUnknown}
+      />
+      <FinancialRecordRemakeDialog
+        isOpen={Boolean(remakeExpense)}
+        onClose={() => { setRemakeExpense(null); setCorrectionStatusUnknown(false); }}
+        onConfirm={handleRemakeExpense}
+        onRefreshStatus={() => refreshExpenseCorrectionStatus(remakeExpense, "remake")}
+        record={remakeExpense}
+        kind="expense"
+        expenseTypeOptions={correctionExpenseTypes}
+        busy={correctionBusy}
+        confirmDisabled={correctionStatusUnknown}
+        refreshRequired={correctionStatusUnknown}
+      />
     </div>
   );
 };

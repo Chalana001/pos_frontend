@@ -81,7 +81,7 @@ export const createResponseErrorHandler = ({
     if (windowRef.location.pathname !== '/pricing') {
       windowRef.location.href = '/pricing';
     }
-  } else if (status === 403) {
+  } else if (status === 403 && error.config?.meta?.suppressErrorToast !== true) {
     toast.error("Access Denied! You don't have permission to perform this action.");
   } else if (status === 500) {
     if (error.config?.meta?.suppressErrorToast !== true) {

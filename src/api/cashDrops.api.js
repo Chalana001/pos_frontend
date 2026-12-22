@@ -9,4 +9,10 @@ export const cashDropsAPI = {
   // Recorded outside any shift, e.g. banking already-collected cash after
   // every shift for the day is closed. Admin/Manager only.
   createOutsideShift: (data) => api.post('/cash-drops/outside', data),
+  cancel: (id, reason) => api.post(`/cash-drops/${id}/cancel`, { reason }, {
+    meta: { suppressErrorToast: true },
+  }),
+  cancelAndRemake: (id, payload) => api.post(`/cash-drops/${id}/cancel-and-remake`, payload, {
+    meta: { suppressErrorToast: true },
+  }),
 };

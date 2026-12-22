@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
 
 /**
- * Compact secondary actions for a campaign row.
+ * Compact secondary actions for a row; the portal keeps menus clear of table overflow.
  *
  * <p>Rendered through a portal and positioned against the button's viewport rect: the menu
  * used to be absolutely positioned inside the table cell, and the table wrapper clips at
@@ -11,7 +11,7 @@ import { MoreHorizontal } from "lucide-react";
  * sat above it. A portal escapes every ancestor's overflow. It also opens upward when the
  * button sits in the lower half of the viewport, so it never leaves the screen downward.
  */
-const ActionOverflowMenu = ({ items }) => {
+const ActionOverflowMenu = ({ items, ariaLabel = "More campaign actions" }) => {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
@@ -53,7 +53,7 @@ const ActionOverflowMenu = ({ items }) => {
       <button
         ref={buttonRef}
         type="button"
-        aria-label="More campaign actions"
+        aria-label={ariaLabel}
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((current) => !current)}

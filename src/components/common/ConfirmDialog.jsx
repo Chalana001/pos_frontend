@@ -101,6 +101,7 @@ const ConfirmDialog = ({
             <textarea
               className="w-full resize-none rounded-xl border border-slate-300 bg-slate-50 p-3 text-sm text-slate-700 outline-none transition-all placeholder:text-slate-600 focus:border-accent focus:ring-2 focus:ring-accent"
               rows={input.rows ?? 3}
+              maxLength={input.maxLength}
               placeholder={input.placeholder}
               aria-label={input.label ?? input.placeholder}
               value={value}
@@ -108,10 +109,12 @@ const ConfirmDialog = ({
               autoFocus
             />
           ) : (
-            <Input
-              label={input.label}
-              placeholder={input.placeholder}
-              value={value}
+              <Input
+                label={input.label}
+                placeholder={input.placeholder}
+                maxLength={input.maxLength}
+                value={value}
+
               onChange={(event) => setValue(event.target.value)}
               autoFocus
             />
